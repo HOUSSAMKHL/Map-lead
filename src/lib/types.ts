@@ -1,4 +1,10 @@
 
+export interface LeadEmail {
+  address: string;
+  type: 'recruiter/HR' | 'general/contact';
+  reasoning?: string;
+}
+
 export interface Lead {
   id: string;
   name: string;
@@ -8,6 +14,11 @@ export interface Lead {
   industry: string;
   city: string;
   country: string;
+  rating?: number;
+  userRatingsTotal?: number;
+  placeId: string;
+  emails?: LeadEmail[];
+  summary?: string;
   createdAt: string;
 }
 
