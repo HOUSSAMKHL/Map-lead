@@ -18,6 +18,7 @@ export interface Lead {
   placeId: string;
   emails?: LeadEmail[];
   summary?: string;
+  relevanceScore?: number; // Match rate percentage (0-100)
   createdAt: string;
 }
 
