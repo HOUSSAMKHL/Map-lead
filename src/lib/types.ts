@@ -1,4 +1,3 @@
-
 export interface LeadEmail {
   address: string;
   type: 'recruiter/HR' | 'general/contact';
@@ -25,17 +24,7 @@ export interface Lead {
 export interface CountryData {
   name: string;
   code: string;
-  cities: string[];
 }
-
-export const COUNTRIES: CountryData[] = [
-  { name: 'United States', code: 'US', cities: ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Miami'] },
-  { name: 'United Kingdom', code: 'UK', cities: ['London', 'Manchester', 'Birmingham', 'Glasgow', 'Liverpool'] },
-  { name: 'Germany', code: 'DE', cities: ['Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Cologne'] },
-  { name: 'France', code: 'FR', cities: ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice'] },
-  { name: 'Canada', code: 'CA', cities: ['Toronto', 'Vancouver', 'Montreal', 'Ottawa', 'Calgary'] },
-  { name: 'Australia', code: 'AU', cities: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide'] }
-];
 
 export const SECTORS = [
   'IT & Software',
@@ -47,5 +36,10 @@ export const SECTORS = [
   'Legal Services',
   'Finance & Accounting',
   'Construction & Architecture',
-  'Retail & E-commerce'
+  'Retail & E-commerce',
+  'Dental Clinics',
+  'Beauty Salons',
+  'Gyms & Fitness',
+  'Auto Repair',
+  'Law Firms'
 ];

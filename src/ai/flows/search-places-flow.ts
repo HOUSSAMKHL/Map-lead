@@ -1,7 +1,7 @@
-
 'use server';
 /**
  * @fileOverview A flow to search for real-time business data via Google Maps Places API (New).
+ * Supports multi-page aggregation to reach high-scale result counts.
  */
 
 import { ai } from '@/ai/genkit';
@@ -11,6 +11,7 @@ const SearchPlacesInputSchema = z.object({
   keyword: z.string(),
   city: z.string(),
   country: z.string(),
+  maxPages: z.number().optional().default(5), // Each page is ~20 results
 });
 export type SearchPlacesInput = z.infer<typeof SearchPlacesInputSchema>;
 
@@ -25,6 +26,7 @@ const SearchPlacesOutputSchema = z.object({
     userRatingsTotal: z.number().optional(),
     placeId: z.string(),
   })),
+  totalFound: z.number(),
 });
 export type SearchPlacesOutput = z.infer<typeof SearchPlacesOutputSchema>;
 
@@ -41,36 +43,42 @@ const searchPlacesFlow = ai.defineFlow(
   async (input) => {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
-      throw new Error('GOOGLE_MAPS_API_KEY is not configured in your environment variables.');
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured.');
     }
 
-    // Using the Places API (New) endpoint
     const url = 'https://places.googleapis.com/v1/places:searchText';
-    
-    try {
+    let allResults: any[] = [];
+    let nextPageToken: string | null = null;
+    let pagesFetched = 0;
+
+    // Multi-page fetch loop
+    do {
+      const body: any = {
+        textQuery: `${input.keyword} in ${input.city}, ${input.country}`,
+        maxResultCount: 20, // Max allowed per request in V1
+      };
+      
+      if (nextPageToken) {
+        body.pageToken = nextPageToken;
+      }
+
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': apiKey,
-          'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount',
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,nextPageToken',
         },
-        body: JSON.stringify({
-          textQuery: `${input.keyword} in ${input.city}, ${input.country}`,
-        }),
+        body: JSON.stringify(body),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        const errorMsg = data.error?.message || 'Unknown API error';
-        if (data.error?.status === 'PERMISSION_DENIED' || errorMsg.includes('REQUEST_DENIED')) {
-          throw new Error(`Google Maps API access denied. Please ensure "Places API (New)" is enabled in your Google Cloud Console for this API key.`);
-        }
-        throw new Error(`Google Maps API error: ${errorMsg}`);
+        throw new Error(`Google Maps API error: ${data.error?.message || 'Unknown error'}`);
       }
 
-      const results = (data.places || []).map((place: any) => ({
+      const pageResults = (data.places || []).map((place: any) => ({
         id: place.id,
         name: place.displayName?.text || 'Unnamed Business',
         address: place.formattedAddress || 'No address available',
@@ -81,10 +89,28 @@ const searchPlacesFlow = ai.defineFlow(
         placeId: place.id,
       }));
 
-      return { results };
-    } catch (error: any) {
-      console.error('Search Flow Error:', error);
-      throw error;
-    }
+      allResults = [...allResults, ...pageResults];
+      nextPageToken = data.nextPageToken || null;
+      pagesFetched++;
+
+      // Short delay between pages to respect API pacing
+      if (nextPageToken && pagesFetched < input.maxPages) {
+        await new Promise(r => setTimeout(r, 1000));
+      }
+
+    } while (nextPageToken && pagesFetched < input.maxPages);
+
+    // Deduplicate by placeId
+    const seen = new Set();
+    const uniqueResults = allResults.filter(item => {
+      if (seen.has(item.placeId)) return false;
+      seen.add(item.placeId);
+      return true;
+    });
+
+    return { 
+      results: uniqueResults,
+      totalFound: uniqueResults.length 
+    };
   }
 );
