@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract business connectivity background",
+      "imageUrl": "https://picsum.photos/seed/maplead-hero/1920/1080",
+      "imageHint": "business networking"
+    },
+    {
+      "id": "dashboard-preview",
+      "description": "Modern SaaS dashboard interface",
+      "imageUrl": "https://picsum.photos/seed/maplead-dash/1200/800",
+      "imageHint": "data dashboard"
+    }
+  ]
 }
