@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * MapLead Finder Security Rules
+     *
+     * CORE PHILOSOPHY:
+     * This ruleset implements a strict hierarchical ownership model. Every piece of data 
+     * in the system is rooted under a specific user document, ensuring that users can 
+     * only access their own profiles, searches, and leads.
+     *
+     * DATA STRUCTURE:
+     * - /users/{userId}: The root user profile.
+     * - /users/{userId}/searches/{searchId}: Search history and parameters.
+     * - /users/{userId}/searches/{searchId}/leads/{leadId}: Business results.
+     * - /users/{userId}/searches/{searchId}/leads/{leadId}/emails/{emailId}: Extracted emails.
+     *
+     * KEY SECURITY DECISIONS:
+     * - Individual Data Segregation: All read and write operations are strictly tied to 
+     *   the {userId} path variable, which must match the requester's authenticated UID.
+     * - Denormalization for Authorization: Essential identifiers (like userId) are 
+     *   stored within sub-documents to verify relational integrity without cross-document lookups.
+     * - Prototyping Flexibility: While authorization is strictly enforced, the rules 
+     *   allow for flexible data shapes to support rapid UI and feature iteration.
+     */
+
+    // --- Helper Functions ---
+
+    /** Checks if the requester is authenticated. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** Checks if the authenticated user's UID matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** Combined check for ownership and document existence for state-changing operations. */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /** Verifies that a field in the incoming data matches the authorized owner. */
+    function isValidOwnerField(userId, fieldName) {
+      return request.resource.data[fieldName] == userId;
+    }
+
+    /** Enforces that a specific field cannot be changed during an update. */
+    function isImmutable(fieldName) {
+      return request.resource.data[fieldName] == resource.data[fieldName];
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the UserProfile entity. Enforces that users can only manage their own profile.
+     * @path /users/{userId}
+     * @allow (get) request.auth.uid == userId
+     * @deny (create) request.auth.uid != userId
+     * @principle Ownership and Self-Creation validation.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      
+      allow create: if isOwner(userId) && isValidOwnerField(userId, 'id');
+      
+      allow update: if isExistingOwner(userId) && isImmutable('id');
+      
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for the Search entity. Nested searches belong to the parent user.
+       * @path /users/{userId}/searches/{searchId}
+       * @allow (create) Authenticated user matches path userId and userId field in data.
+       * @deny (list) Requester's UID does not match the userId in the path.
+       * @principle Path-based ownership with relational field validation.
+       */
+      match /searches/{searchId} {
+        allow get, list: if isOwner(userId);
+        
+        allow create: if isOwner(userId) && isValidOwnerField(userId, 'userId');
+        
+        allow update: if isExistingOwner(userId) && isImmutable('userId');
+        
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Rules for the Lead entity. Business leads are private to the search owner.
+         * @path /users/{userId}/searches/{searchId}/leads/{leadId}
+         * @allow (get) Any search lead belonging to the user's path.
+         * @deny (update) Attempting to change the 'userId' or 'searchId' fields.
+         * @principle Deeply nested ownership verification.
+         */
+        match /leads/{leadId} {
+          allow get, list: if isOwner(userId);
+          
+          allow create: if isOwner(userId) && isValidOwnerField(userId, 'userId') && request.resource.data.searchId == searchId;
+          
+          allow update: if isExistingOwner(userId) && isImmutable('userId') && isImmutable('searchId');
+          
+          allow delete: if isExistingOwner(userId);
+
+          /**
+           * @description Rules for the LeadEmail entity. Contact details extracted for a specific lead.
+           * @path /users/{userId}/searches/{searchId}/leads/{leadId}/emails/{emailId}
+           * @allow (list) The user who performed the search can list all emails for a lead.
+           * @deny (delete) Deletion request where the auth UID doesn't match the path's userId.
+           * @principle Relational integrity enforced through path variable and field matching.
+           */
+          match /emails/{emailId} {
+            allow get, list: if isOwner(userId);
+            
+            allow create: if isOwner(userId) && isValidOwnerField(userId, 'userId') && request.resource.data.leadId == leadId;
+            
+            allow update: if isExistingOwner(userId) && isImmutable('userId') && isImmutable('leadId');
+            
+            allow delete: if isExistingOwner(userId);
+          }
+        }
+      }
+    }
+    
+    // Explicitly deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+/**
+ * PROTOTYPING NOTE:
+ * These rules focus on "Who" (Authorization) rather than "What" (Schema Validation).
+ * Data type checks (e.g., 'is string') and existence of non-auth fields are omitted
+ * to allow the developer to iterate on the Lead and Search data models without 
+ * constantly updating security rules. Relational fields (userId, searchId, leadId) 
+ * are strictly validated to maintain the security boundary.
+ */

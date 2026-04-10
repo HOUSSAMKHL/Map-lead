@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user of the MapLead Finder application. This entity stores user-specific data and acts as the root for associating all generated leads and searches with a specific user. Authentication details like passwords are managed by Firebase Auth.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity. This typically corresponds to the Firebase Authentication User ID."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address associated with the user's account.",
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name, as obtained from the authentication provider."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt"
+      ]
+    },
+    "Search": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Search",
+      "type": "object",
+      "description": "Represents a specific search performed by a user, including the search parameters and metadata. Each search can generate multiple leads.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Search entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who performed this search. (Relationship: UserProfile 1:N Search)"
+        },
+        "keyword": {
+          "type": "string",
+          "description": "The primary keyword or sector used for the search (e.g., 'Restaurants', 'IT Companies')."
+        },
+        "country": {
+          "type": "string",
+          "description": "The country specified for the search."
+        },
+        "city": {
+          "type": "string",
+          "description": "The city specified for the search."
+        },
+        "searchDateTime": {
+          "type": "string",
+          "description": "Timestamp when the search was initiated.",
+          "format": "date-time"
+        },
+        "totalLeadsFound": {
+          "type": "number",
+          "description": "The total number of business leads found by this search."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the search processing (e.g., 'completed', 'processing', 'failed')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "keyword",
+        "country",
+        "city",
+        "searchDateTime",
+        "status"
+      ]
+    },
+    "Lead": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Lead",
+      "type": "object",
+      "description": "Represents a single business prospect (lead) found as a result of a search. Each lead can have multiple associated email addresses.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Lead entity."
+        },
+        "searchId": {
+          "type": "string",
+          "description": "Reference to the Search that generated this lead. (Relationship: Search 1:N Lead)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the business."
+        },
+        "address": {
+          "type": "string",
+          "description": "The full postal address of the business."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The primary phone number of the business."
+        },
+        "websiteUrl": {
+          "type": "string",
+          "description": "The URL of the business's official website.",
+          "format": "uri"
+        },
+        "country": {
+          "type": "string",
+          "description": "The country where the business is located (denormalized from Search for easier filtering)."
+        },
+        "city": {
+          "type": "string",
+          "description": "The city where the business is located (denormalized from Search for easier filtering)."
+        },
+        "sector": {
+          "type": "string",
+          "description": "The industry sector or keyword associated with this lead (denormalized from Search for easier filtering)."
+        },
+        "googlePlaceId": {
+          "type": "string",
+          "description": "The unique identifier for this place from Google Maps Places API, useful for deduplication and fetching additional details."
+        },
+        "isScraped": {
+          "type": "boolean",
+          "description": "Indicates whether an attempt has been made to scrape emails from the business's website."
+        },
+        "scrapeAttemptDate": {
+          "type": "string",
+          "description": "Timestamp of the last attempt to scrape emails from the website.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "searchId",
+        "name",
+        "address",
+        "websiteUrl",
+        "country",
+        "city",
+        "sector",
+        "googlePlaceId",
+        "isScraped"
+      ]
+    },
+    "LeadEmail": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeadEmail",
+      "type": "object",
+      "description": "Represents an email address extracted from a business's website, associated with a specific lead.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeadEmail entity."
+        },
+        "leadId": {
+          "type": "string",
+          "description": "Reference to the Lead from which this email was extracted. (Relationship: Lead 1:N LeadEmail)"
+        },
+        "emailAddress": {
+          "type": "string",
+          "description": "The extracted professional email address.",
+          "format": "email"
+        },
+        "type": {
+          "type": "string",
+          "description": "Classification of the email address (e.g., 'general', 'recruiter'), determined by AI."
+        },
+        "extractedDateTime": {
+          "type": "string",
+          "description": "Timestamp when the email address was extracted and classified.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "leadId",
+        "emailAddress",
+        "type",
+        "extractedDateTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Root collection for storing individual user profiles. The document ID (`{userId}`) must match the Firebase Authentication UID of the user. This path enforces individual user data segregation.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, corresponding to their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/searches/{searchId}",
+        "definition": {
+          "entityName": "Search",
+          "schema": {
+            "$ref": "#/backend/entities/Search"
+          },
+          "description": "Subcollection storing records of individual searches performed by a specific user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who performed the search."
+            },
+            {
+              "name": "searchId",
+              "description": "The unique identifier for a specific search."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/searches/{searchId}/leads/{leadId}",
+        "definition": {
+          "entityName": "Lead",
+          "schema": {
+            "$ref": "#/backend/entities/Lead"
+          },
+          "description": "Subcollection storing individual business leads generated as a result of a specific search. Includes denormalized 'userId', 'searchId', 'country', 'city', and 'sector' for authorization independence and queryability.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns this lead."
+            },
+            {
+              "name": "searchId",
+              "description": "The unique identifier for the search that generated this lead."
+            },
+            {
+              "name": "leadId",
+              "description": "The unique identifier for a specific business lead."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/searches/{searchId}/leads/{leadId}/emails/{emailId}",
+        "definition": {
+          "entityName": "LeadEmail",
+          "schema": {
+            "$ref": "#/backend/entities/LeadEmail"
+          },
+          "description": "Subcollection storing individual email addresses extracted for a specific business lead. Includes denormalized 'userId', 'searchId', and 'leadId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns this email."
+            },
+            {
+              "name": "searchId",
+              "description": "The unique identifier for the search associated with this email's lead."
+            },
+            {
+              "name": "leadId",
+              "description": "The unique identifier for the lead from which this email was extracted."
+            },
+            {
+              "name": "emailId",
+              "description": "The unique identifier for a specific extracted email address."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure for MapLead Finder prioritizes security, scalability, and debuggability by strictly adhering to the core design principles. The primary strategy employed is a hierarchical, path-based ownership model, augmented by strategic denormalization for authorization independence.\n\n**Authorization Independence (CRITICAL):**\nEach document (`Search`, `Lead`, `LeadEmail`) within a user's hierarchy will include denormalized authorization fields. Specifically:\n1.  **`/users/{userId}/searches/{searchId}` (Search documents):** These documents will contain a `userId` field (matching the `{userId}` in the path). This enables security rules to perform a direct check like `request.auth.uid == resource.data.userId` without needing to `get()` the parent `UserProfile` document.\n2.  **`/users/{userId}/searches/{searchId}/leads/{leadId}` (Lead documents):** These documents will include `userId` and `searchId` fields. This ensures that authorization for a specific lead can be verified directly against `request.auth.uid == resource.data.userId` and potentially `resource.data.searchId == searchId` (from the path), eliminating any `get()` calls to parent `Search` or `UserProfile` documents. Furthermore, `country`, `city`, and `sector` are denormalized from the `Search` document into the `Lead` document to support efficient filtering and querying without complex joins or `get()` operations in rules.\n3.  **`/users/{userId}/searches/{searchId}/leads/{leadId}/emails/{emailId}` (LeadEmail documents):** These documents will contain `userId`, `searchId`, and `leadId` fields. This allows for direct authorization checks like `request.auth.uid == resource.data.userId`, ensuring complete independence from parent `Lead`, `Search`, or `UserProfile` documents. This design makes rule logic simple and robust, immune to issues arising from non-atomic operations or complex dependency chains.\n\nThis denormalization directly addresses the Authorization Independence mandate by removing `get()` dependencies in security rules, making them simpler to write, easier to debug, and ensuring atomic operations (like creating a Search and its initial Leads in a batch) can be securely performed.\n\n**QAPs (Rules are not Filters):**\nThis structure inherently supports Queryable Authorization Patterns (QAPs) through **Structural Segregation** and **Hierarchical Path-Based Ownership**.\n1.  **Path-Based Ownership:** All user-specific data resides under `/users/{userId}/...`. This means that any `list` operation on `/users/{userId}/searches`, `/users/{userId}/searches/{searchId}/leads`, or `/users/{userId}/searches/{searchId}/leads/{leadId}/emails` is implicitly scoped to the authenticated user (`request.auth.uid`). Security rules can simply enforce `allow list: if request.auth.uid == userId;` and trust that Firestore's security will automatically filter the results based on the `userId` in the path segment.\n2.  **Denormalization for Filtering:** The denormalization of `country`, `city`, and `sector` into `Lead` documents allows users to perform efficient filtered `list` queries (e.g., `db.collection('users').doc(uid).collection('searches').doc(searchId).collection('leads').where('country', '==', 'USA')`) without the security rules needing to perform any `get()` operations on parent documents to validate these filter fields. The rules simply ensure that the `list` operation is within the user's authorized path.\n\n**Clarity of Intent & Structural Segregation:** The explicit `users/{userId}/searches/{searchId}/leads/{leadId}/emails/{emailId}` hierarchy clearly communicates data ownership and access scope. Each collection (`users`, `searches`, `leads`, `emails`) has a homogeneous security posture: private to the owning user. There are no mixed-access collections (e.g., public and private documents in the same collection), which greatly simplifies security rule logic.\n\n**Data Clarity and Predictability:** The use of descriptive wildcards (`userId`, `searchId`, `leadId`, `emailId`) and explicit state fields (`status` for `Search`) ensures the structure is self-documenting and easy to understand.\n\nThis design offers a robust, scalable, and secure foundation for the MapLead Finder application, ensuring that authorization logic is clear, efficient, and debuggable."
+  }
+}
