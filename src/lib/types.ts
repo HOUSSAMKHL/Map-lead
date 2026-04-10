@@ -1,4 +1,3 @@
-export type EmailType = 'recruiter/HR' | 'general/contact';
 
 export interface Lead {
   id: string;
@@ -9,20 +8,33 @@ export interface Lead {
   industry: string;
   city: string;
   country: string;
-  emails: {
-    address: string;
-    type: EmailType;
-    reasoning?: string;
-  }[];
-  relevanceScore?: number;
-  summary?: string;
   createdAt: string;
 }
 
-export interface SearchHistory {
-  id: string;
-  query: string;
-  location: string;
-  resultCount: number;
-  timestamp: string;
+export interface CountryData {
+  name: string;
+  code: string;
+  cities: string[];
 }
+
+export const COUNTRIES: CountryData[] = [
+  { name: 'United States', code: 'US', cities: ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Miami'] },
+  { name: 'United Kingdom', code: 'UK', cities: ['London', 'Manchester', 'Birmingham', 'Glasgow', 'Liverpool'] },
+  { name: 'Germany', code: 'DE', cities: ['Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Cologne'] },
+  { name: 'France', code: 'FR', cities: ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice'] },
+  { name: 'Canada', code: 'CA', cities: ['Toronto', 'Vancouver', 'Montreal', 'Ottawa', 'Calgary'] },
+  { name: 'Australia', code: 'AU', cities: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide'] }
+];
+
+export const SECTORS = [
+  'IT & Software',
+  'Restaurants & Cafes',
+  'Marketing Agencies',
+  'Real Estate',
+  'Healthcare & Clinics',
+  'Education & Schools',
+  'Legal Services',
+  'Finance & Accounting',
+  'Construction & Architecture',
+  'Retail & E-commerce'
+];
