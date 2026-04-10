@@ -26,6 +26,20 @@ export interface CountryData {
   code: string;
 }
 
+export const COUNTRIES: CountryData[] = [
+  { name: 'United States', code: 'US' },
+  { name: 'United Kingdom', code: 'GB' },
+  { name: 'Germany', code: 'DE' },
+  { name: 'France', code: 'FR' },
+  { name: 'Canada', code: 'CA' },
+  { name: 'Australia', code: 'AU' },
+  { name: 'India', code: 'IN' },
+  { name: 'Japan', code: 'JP' },
+  { name: 'Brazil', code: 'BR' },
+  { name: 'Spain', code: 'ES' },
+  { name: 'Italy', code: 'IT' },
+];
+
 export const SECTORS = [
   'IT & Software',
   'Restaurants & Cafes',
