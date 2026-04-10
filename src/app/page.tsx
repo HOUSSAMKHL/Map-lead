@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Search, 
   MapPin, 
@@ -9,7 +9,6 @@ import {
   Phone, 
   Download, 
   Loader2, 
-  Database,
   Building2,
   Star,
   ExternalLink,
@@ -25,11 +24,11 @@ import {
   Mail,
   MoreHorizontal,
   Sparkles,
-  Map as MapIcon
+  Map as MapIcon,
+  AlertCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { 
   Table, 
   TableBody, 
@@ -53,6 +52,7 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { COUNTRIES, SECTORS, Lead } from '@/lib/types';
 import { searchPlaces } from '@/ai/flows/search-places-flow';
@@ -163,6 +163,7 @@ function DashboardContent() {
   const [results, setResults] = useState<Lead[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
   const availableCities = useMemo(() => {
@@ -174,6 +175,7 @@ function DashboardContent() {
     if (!country || !city || !sector) return;
 
     setIsSearching(true);
+    setError(null);
     setCurrentPage(1);
     setSelectedLeads(new Set());
     
@@ -195,15 +197,24 @@ function DashboardContent() {
       } as Lead));
 
       setResults(formattedResults);
-      toast({
-        title: "Search successful",
-        description: `Found ${formattedResults.length} real-time prospects.`
-      });
+      if (formattedResults.length === 0) {
+        toast({
+          title: "No results",
+          description: "No businesses were found matching your criteria."
+        });
+      } else {
+        toast({
+          title: "Search successful",
+          description: `Found ${formattedResults.length} real-time prospects.`
+        });
+      }
     } catch (error: any) {
+      const msg = error.message || "An error occurred while fetching real-time data.";
+      setError(msg);
       toast({
         variant: "destructive",
         title: "Search failed",
-        description: error.message || "An error occurred while fetching real-time data."
+        description: msg
       });
     } finally {
       setIsSearching(false);
@@ -333,6 +344,28 @@ function DashboardContent() {
               )}
             </Button>
           </div>
+
+          {error && (
+            <div className="mt-6">
+              <Alert variant="destructive" className="bg-red-50 border-red-200">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle className="font-bold">API Configuration Error</AlertTitle>
+                <AlertDescription className="mt-2 text-sm leading-relaxed">
+                  {error}
+                  <div className="mt-3 flex gap-4">
+                    <a 
+                      href="https://console.cloud.google.com/google/maps-apis/api-list" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold underline hover:text-red-800"
+                    >
+                      Open Google Cloud Console
+                    </a>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -343,8 +376,8 @@ function DashboardContent() {
             <CardTitle className="text-2xl font-bold text-slate-900">Prospect Database</CardTitle>
             <CardDescription className="text-slate-500">
               {results.length > 0 
-                ? `Analyzing ${results.length} live businesses in ${city}`
-                : "Awaiting your first search criteria."}
+                ? `Found ${results.length} live businesses in ${city}`
+                : "Awaiting your search criteria."}
             </CardDescription>
           </div>
           {results.length > 0 && (
@@ -445,7 +478,7 @@ function DashboardContent() {
                           <DropdownMenuContent align="end" className="rounded-xl border-none shadow-2xl p-2 min-w-[160px]">
                             <DropdownMenuLabel className="text-[10px] font-black uppercase text-slate-400 px-3 py-2 tracking-widest">Prospect Actions</DropdownMenuLabel>
                             <DropdownMenuItem className="rounded-lg gap-3 font-bold text-sm py-2 px-3">
-                              <Mail className="w-4 h-4 text-primary" /> Enrich Emails
+                              <Mail className="w-4 h-4 text-primary" /> Save Lead
                             </DropdownMenuItem>
                             <DropdownMenuItem className="rounded-lg gap-3 font-bold text-sm py-2 px-3">
                               <MapIcon className="w-4 h-4 text-primary" /> View on Map

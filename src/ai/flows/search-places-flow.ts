@@ -1,7 +1,7 @@
 
 'use server';
 /**
- * @fileOverview A flow to search for real-time business data via Google Maps Places API.
+ * @fileOverview A flow to search for real-time business data via Google Maps Places API (New).
  */
 
 import { ai } from '@/ai/genkit';
@@ -41,32 +41,50 @@ const searchPlacesFlow = ai.defineFlow(
   async (input) => {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
-      throw new Error('GOOGLE_MAPS_API_KEY is not configured.');
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured in your environment variables.');
     }
 
-    const query = `${input.keyword} in ${input.city}, ${input.country}`;
-    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
+    // Using the Places API (New) endpoint
+    const url = 'https://places.googleapis.com/v1/places:searchText';
+    
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount',
+        },
+        body: JSON.stringify({
+          textQuery: `${input.keyword} in ${input.city}, ${input.country}`,
+        }),
+      });
 
-    const response = await fetch(url);
-    const data = await response.json();
+      const data = await response.json();
 
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-      throw new Error(`Google Maps API error: ${data.status} ${data.error_message || ''}`);
+      if (!response.ok) {
+        const errorMsg = data.error?.message || 'Unknown API error';
+        if (data.error?.status === 'PERMISSION_DENIED' || errorMsg.includes('REQUEST_DENIED')) {
+          throw new Error(`Google Maps API access denied. Please ensure "Places API (New)" is enabled in your Google Cloud Console for this API key.`);
+        }
+        throw new Error(`Google Maps API error: ${errorMsg}`);
+      }
+
+      const results = (data.places || []).map((place: any) => ({
+        id: place.id,
+        name: place.displayName?.text || 'Unnamed Business',
+        address: place.formattedAddress || 'No address available',
+        phone: place.nationalPhoneNumber || 'N/A',
+        website: place.websiteUri || 'N/A',
+        rating: place.rating,
+        userRatingsTotal: place.userRatingCount,
+        placeId: place.id,
+      }));
+
+      return { results };
+    } catch (error: any) {
+      console.error('Search Flow Error:', error);
+      throw error;
     }
-
-    const results = (data.results || []).map((place: any) => ({
-      id: place.place_id,
-      name: place.name,
-      address: place.formatted_address,
-      phone: place.formatted_phone_number || 'N/A', // TextSearch doesn't always return phone/website
-      website: 'Fetching...', // We'll need Place Details for website/phone if not in TextSearch
-      rating: place.rating,
-      userRatingsTotal: place.user_ratings_total,
-      placeId: place.place_id,
-    }));
-
-    // For production-ready results, we should fetch details for each place
-    // but for the MVP, we'll return the initial list and enrich later
-    return { results };
   }
 );
