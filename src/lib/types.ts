@@ -20,6 +20,7 @@ export interface Lead {
   summary?: string;
   relevanceScore?: number; // Match rate percentage (0-100)
   createdAt: string;
+  scrapingStatus?: 'idle' | 'loading' | 'success' | 'failed';
 }
 
 export interface CountryData {
