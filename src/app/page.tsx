@@ -55,6 +55,7 @@ import { useToast } from '@/hooks/use-toast';
 import { SECTORS, Lead, CountryData } from '@/lib/types';
 import { searchPlaces } from '@/ai/flows/search-places-flow';
 import { scrapeWebsite } from '@/ai/flows/scrape-website-flow';
+import { analyzeProspectRelevance } from '@/ai/flows/analyze-prospect-relevance';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase';
 
@@ -110,9 +111,9 @@ function MultiSelect({ label, icon, options, selected, onToggle, placeholder, di
         <div className="p-4 border-b">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            <Input 
+            <input 
               placeholder={`Search ${label}...`} 
-              className="pl-9 h-10 rounded-xl bg-slate-50/50 border-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              className="w-full pl-9 h-10 rounded-xl bg-slate-50/50 border-none outline-none text-sm font-medium focus:ring-1 focus:ring-primary/20"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -270,7 +271,6 @@ function DashboardContent() {
       });
   }, []);
 
-  // Fetch cities for ALL selected countries
   useEffect(() => {
     if (selectedCountries.length === 0) {
       setAllCities([]);
@@ -280,7 +280,6 @@ function DashboardContent() {
 
     setIsCitiesLoading(true);
     
-    // Fetch cities for each selected country
     const fetchPromises = selectedCountries.map(country => 
       fetch('https://countriesnow.space/api/v0.1/countries/cities', {
         method: 'POST',
@@ -314,9 +313,8 @@ function DashboardContent() {
     
     try {
       let aggregatedLeads: Lead[] = [];
-      const MAX_PAGES_TOTAL = 25; // Target 500 leads (20 per page)
+      const MAX_PAGES_TOTAL = 25; 
       
-      // Orchestrate multi-criteria search
       for (const sector of selectedSectors) {
         for (const city of selectedCities) {
           if (aggregatedLeads.length >= 500) break;
@@ -336,7 +334,7 @@ function DashboardContent() {
             createdAt: new Date().toISOString(),
             website: r.website || 'N/A',
             phone: r.phone || 'N/A',
-            relevanceScore: Math.floor(Math.random() * (100 - 85 + 1)) + 85,
+            relevanceScore: 0, // Will be updated by enrichment
             scrapingStatus: 'idle'
           } as Lead));
 
@@ -344,16 +342,14 @@ function DashboardContent() {
         }
       }
 
-      // Deduplicate by placeId
       const uniqueLeads = Array.from(new Map(aggregatedLeads.map(item => [item.placeId, item])).values());
       setResults(uniqueLeads);
 
       toast({
         title: "Intelligence Harvested",
-        description: `Successfully cataloged ${uniqueLeads.length} unique businesses. Initiating email extraction engine...`
+        description: `Successfully cataloged ${uniqueLeads.length} unique businesses. Initiating extraction engine...`
       });
 
-      // Start asynchronous enrichment
       enrichLeads(uniqueLeads);
 
     } catch (error: any) {
@@ -365,13 +361,30 @@ function DashboardContent() {
 
   const enrichLeads = async (leads: Lead[]) => {
     const leadsWithWebsites = leads.filter(l => l.website && l.website !== 'N/A');
+    
+    // Process in batches to avoid overwhelming the Genkit flows
     for (const lead of leadsWithWebsites) {
       setResults(prev => prev.map(l => l.id === lead.id ? { ...l, scrapingStatus: 'loading' } : l));
+      
       try {
+        // Step 1: Scrape the site for emails and content
         const enrichment = await scrapeWebsite({ url: lead.website });
+        
+        // Step 2: Analyze relevance based on the scraped content and original sector
+        let finalScore = 0;
+        if (enrichment.success && enrichment.websiteContent) {
+           const analysis = await analyzeProspectRelevance({
+             websiteContent: enrichment.websiteContent,
+             searchQuery: `${lead.industry} in ${lead.city}`,
+             targetIndustry: lead.industry
+           });
+           finalScore = analysis.relevanceScore * 10; // Scale to 100
+        }
+
         setResults(prev => prev.map(l => l.id === lead.id ? { 
           ...l, 
           emails: enrichment.emails, 
+          relevanceScore: finalScore,
           scrapingStatus: enrichment.success ? 'success' : 'failed' 
         } : l));
       } catch (e) {
@@ -396,8 +409,19 @@ function DashboardContent() {
       'Website': l.website,
       'Location': `${l.city}, ${l.country}`
     }));
+
+    const emailData = dataToExport.flatMap(l => 
+      (l.emails || []).map(e => ({
+        'Company': l.name,
+        'Email': e.address,
+        'Type': e.type,
+        'Website': l.website
+      }))
+    );
+
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(mainData), "Harvested Leads");
-    XLSX.writeFile(workbook, `MapLead_Pro_Intelligence_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(emailData), "Email Database");
+    XLSX.writeFile(workbook, `MapLead_Pro_Extraction_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const paginatedResults = useMemo(() => {
@@ -415,7 +439,6 @@ function DashboardContent() {
   return (
     <div className="max-w-[1600px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700">
       
-      {/* Search Engine Panel */}
       <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.06)] bg-white rounded-[2.5rem] overflow-visible ring-1 ring-slate-100/50 backdrop-blur-xl">
         <CardContent className="p-2">
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-0 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
@@ -472,22 +495,21 @@ function DashboardContent() {
         </CardContent>
       </Card>
 
-      {/* Results Table Engine */}
       <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.03)] bg-white rounded-[2.5rem] overflow-hidden min-h-[600px] ring-1 ring-slate-100 flex flex-col">
         <CardHeader className="flex flex-col lg:flex-row items-start lg:items-center justify-between border-b border-slate-50 p-10 bg-slate-50/20 gap-6">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
-              <CardTitle className="text-2xl font-black text-slate-900 tracking-tight">Database Hub</CardTitle>
+              <CardTitle className="text-2xl font-black text-slate-900 tracking-tight">Intelligence Hub</CardTitle>
               {results.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="bg-primary/10 text-primary text-xs font-black px-4 py-1.5 rounded-full uppercase tracking-wider">
-                    {results.length} Leads
+                    {results.length} Real Leads
                   </span>
                 </div>
               )}
             </div>
             <CardDescription className="text-slate-400 font-medium tracking-tight">
-              Real-time harvesting & AI-powered email extraction engine.
+              AI-powered website scraping and relevance analysis engine.
             </CardDescription>
           </div>
           <div className="flex items-center gap-4">
@@ -509,8 +531,8 @@ function DashboardContent() {
                 </div>
               </div>
               <div className="text-center space-y-3">
-                <h3 className="font-black text-3xl text-slate-900 tracking-tight">Processing Intelligence Batches...</h3>
-                <p className="text-slate-400 max-w-sm mx-auto font-bold uppercase tracking-widest text-[10px]">Aggregating live clusters across {selectedCities.length} cities</p>
+                <h3 className="font-black text-3xl text-slate-900 tracking-tight">Harvesting Real-Time Clusters...</h3>
+                <p className="text-slate-400 max-w-sm mx-auto font-bold uppercase tracking-widest text-[10px]">Processing multi-page results from Google Maps API</p>
               </div>
             </div>
           ) : results.length > 0 ? (
@@ -534,7 +556,7 @@ function DashboardContent() {
                       <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Phone</TableHead>
                       <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Address</TableHead>
                       <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Sector</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Emails</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Emails Found</TableHead>
                       <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Match Rate</TableHead>
                       <TableHead className="text-right font-black text-slate-400 uppercase text-[10px] tracking-widest px-10">Status</TableHead>
                     </TableRow>
@@ -566,8 +588,9 @@ function DashboardContent() {
                             <div>
                               <p className="font-black text-slate-900 text-sm mb-0.5 truncate">{lead.name}</p>
                               <div className="flex items-center gap-2">
-                                <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                                <span className="text-[10px] font-bold text-slate-400 uppercase">{lead.rating || '0'} Rating</span>
+                                <a href={lead.website !== 'N/A' ? lead.website : '#'} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1 uppercase">
+                                  {lead.website !== 'N/A' ? 'Official Site' : 'No Site'} <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
                               </div>
                             </div>
                           </div>
@@ -595,7 +618,7 @@ function DashboardContent() {
                                 </div>
                               ))
                             ) : lead.scrapingStatus === 'loading' ? (
-                              <div className="flex items-center gap-2 text-xs text-slate-400 animate-pulse">
+                              <div className="flex items-center gap-2 text-xs text-primary animate-pulse font-bold">
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> Extracting...
                               </div>
                             ) : (
@@ -606,19 +629,25 @@ function DashboardContent() {
                         <TableCell>
                           <div className="flex items-center gap-2.5">
                             <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                              <div className="h-full bg-primary rounded-full" style={{ width: `${lead.relevanceScore || 0}%` }} />
+                              <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${lead.relevanceScore || 0}%` }} />
                             </div>
-                            <span className="text-xs font-black text-primary">{lead.relevanceScore}%</span>
+                            <span className="text-xs font-black text-primary">{lead.relevanceScore || 0}%</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-right px-10">
                           <div className="flex justify-end">
                             {lead.scrapingStatus === 'success' ? (
-                              <div className="bg-green-100 text-green-700 p-1.5 rounded-lg"><Trophy className="w-4 h-4" /></div>
+                              <div className="bg-green-100 text-green-700 p-1.5 rounded-lg border border-green-200 shadow-sm animate-in zoom-in-50 duration-300">
+                                <Trophy className="w-4 h-4" />
+                              </div>
                             ) : lead.scrapingStatus === 'loading' ? (
-                              <div className="bg-blue-100 text-blue-700 p-1.5 rounded-lg animate-spin"><Loader2 className="w-4 h-4" /></div>
+                              <div className="bg-blue-100 text-blue-700 p-1.5 rounded-lg animate-spin">
+                                <Loader2 className="w-4 h-4" />
+                              </div>
                             ) : (
-                              <div className="bg-slate-100 text-slate-400 p-1.5 rounded-lg"><Database className="w-4 h-4" /></div>
+                              <div className="bg-slate-100 text-slate-400 p-1.5 rounded-lg border border-slate-200">
+                                <Database className="w-4 h-4" />
+                              </div>
                             )}
                           </div>
                         </TableCell>
@@ -628,10 +657,9 @@ function DashboardContent() {
                 </Table>
               </div>
               
-              {/* Pagination UI Footer */}
               <div className="p-8 border-t bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-[0.15em]">
-                  Showing <span className="text-slate-900">{((currentPage - 1) * ITEMS_PER_PAGE) + 1}</span> to <span className="text-slate-900">{Math.min(currentPage * ITEMS_PER_PAGE, results.length)}</span> of <span className="text-slate-900">{results.length}</span> results
+                  Showing <span className="text-slate-900">{((currentPage - 1) * ITEMS_PER_PAGE) + 1}</span> to <span className="text-slate-900">{Math.min(currentPage * ITEMS_PER_PAGE, results.length)}</span> of <span className="text-slate-900">{results.length}</span> harvested leads
                 </div>
                 <div className="flex items-center gap-3">
                   <Button variant="outline" size="icon" className="rounded-xl border-slate-200" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}>
@@ -650,9 +678,9 @@ function DashboardContent() {
                 <Search className="w-12 h-12 text-slate-200" />
               </div>
               <div className="space-y-3">
-                <h3 className="font-black text-4xl text-slate-900 tracking-tight">Intelligence Engine</h3>
+                <h3 className="font-black text-4xl text-slate-900 tracking-tight">Intelligence Engine Ready</h3>
                 <p className="text-slate-400 text-lg max-w-md mx-auto leading-relaxed font-medium">
-                  Select regions, cities, and industries above to start harvesting high-value business clusters.
+                  Deploy the extraction engine to harvest business clusters across global regions.
                 </p>
               </div>
             </div>
