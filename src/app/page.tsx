@@ -50,6 +50,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { SECTORS, Lead, CountryData } from '@/lib/types';
 import { searchPlaces } from '@/ai/flows/search-places-flow';
@@ -72,8 +73,16 @@ interface MultiSelectProps {
 }
 
 function MultiSelect({ label, icon, options, selected, onToggle, placeholder, disabled, isLoading }: MultiSelectProps) {
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const filteredOptions = useMemo(() => {
+    return options.filter(option => 
+      option.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [options, searchTerm]);
+
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => !open && setSearchTerm('')}>
       <PopoverTrigger asChild>
         <Button 
           variant="ghost" 
@@ -98,18 +107,32 @@ function MultiSelect({ label, icon, options, selected, onToggle, placeholder, di
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0 rounded-2xl shadow-2xl border-none" align="start">
-        <ScrollArea className="h-72 p-4">
-          <div className="space-y-2">
-            {options.length === 0 && <p className="text-xs text-slate-400 p-4 text-center">No options available</p>}
-            {options.map((option) => (
+        <div className="p-4 border-b">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            <Input 
+              placeholder={`Search ${label}...`} 
+              className="pl-9 h-10 rounded-xl bg-slate-50/50 border-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </div>
+        <ScrollArea className="h-72 p-2">
+          <div className="space-y-1">
+            {filteredOptions.length === 0 && (
+              <p className="text-xs text-slate-400 p-4 text-center">No options found</p>
+            )}
+            {filteredOptions.map((option) => (
               <div 
                 key={option} 
-                className="flex items-center space-x-3 p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
+                className="flex items-center space-x-3 p-2.5 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
                 onClick={() => onToggle(option)}
               >
                 <Checkbox 
                   checked={selected.includes(option)} 
                   className="rounded-md border-slate-200 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                  onCheckedChange={() => onToggle(option)}
                 />
                 <span className="text-sm font-bold text-slate-700">{option}</span>
               </div>
@@ -291,7 +314,7 @@ function DashboardContent() {
     
     try {
       let aggregatedLeads: Lead[] = [];
-      const MAX_PAGES_PER_CRITERIA = 10;
+      const MAX_PAGES_TOTAL = 25; // Target 500 leads (20 per page)
       
       // Orchestrate multi-criteria search
       for (const sector of selectedSectors) {
@@ -301,8 +324,8 @@ function DashboardContent() {
           const { results: rawResults } = await searchPlaces({
             keyword: sector,
             city,
-            country: selectedCountries[0], // Simplified for demo, can be improved to match city to country
-            maxPages: MAX_PAGES_PER_CRITERIA
+            country: selectedCountries[0], 
+            maxPages: Math.ceil(MAX_PAGES_TOTAL / (selectedCities.length * selectedSectors.length))
           });
 
           const formattedResults: Lead[] = rawResults.map(r => ({
