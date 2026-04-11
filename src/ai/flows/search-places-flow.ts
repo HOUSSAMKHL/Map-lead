@@ -1,7 +1,7 @@
 'use server';
 /**
  * @fileOverview A flow to search for real-time business data via Google Maps Places API (New).
- * Supports multi-page aggregation to reach high-scale result counts.
+ * Supports multi-page aggregation to reach high-scale result counts (up to 500+).
  */
 
 import { ai } from '@/ai/genkit';
@@ -11,7 +11,7 @@ const SearchPlacesInputSchema = z.object({
   keyword: z.string(),
   city: z.string(),
   country: z.string(),
-  maxPages: z.number().optional().default(5), // Each page is ~20 results
+  maxPages: z.number().optional().default(25), // Increased to support 500+ results (20 per page)
 });
 export type SearchPlacesInput = z.infer<typeof SearchPlacesInputSchema>;
 
@@ -51,11 +51,11 @@ const searchPlacesFlow = ai.defineFlow(
     let nextPageToken: string | null = null;
     let pagesFetched = 0;
 
-    // Multi-page fetch loop
+    // High-scale multi-page fetch loop
     do {
       const body: any = {
         textQuery: `${input.keyword} in ${input.city}, ${input.country}`,
-        maxResultCount: 20, // Max allowed per request in V1
+        maxResultCount: 20, // Max results per page in V1 API
       };
       
       if (nextPageToken) {
@@ -95,12 +95,12 @@ const searchPlacesFlow = ai.defineFlow(
 
       // Short delay between pages to respect API pacing
       if (nextPageToken && pagesFetched < input.maxPages) {
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, 1500));
       }
 
     } while (nextPageToken && pagesFetched < input.maxPages);
 
-    // Deduplicate by placeId
+    // Deduplicate by placeId to ensure data integrity
     const seen = new Set();
     const uniqueResults = allResults.filter(item => {
       if (seen.has(item.placeId)) return false;
