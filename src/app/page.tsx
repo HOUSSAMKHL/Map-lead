@@ -87,55 +87,57 @@ function MultiSelect({ label, icon, options, selected, onToggle, placeholder, di
       <PopoverTrigger asChild>
         <Button 
           variant="ghost" 
+          size="sm"
           disabled={disabled || isLoading}
-          className="w-full justify-start h-auto py-3 px-4 flex flex-col items-start gap-1 hover:bg-slate-50 transition-colors"
+          className="w-full justify-start h-auto py-2 px-3 flex flex-col items-start gap-1 hover:bg-slate-50 transition-colors"
         >
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1">
             {icon} {label}
           </label>
-          <div className="flex flex-wrap gap-1.5 w-full">
+          <div className="flex flex-wrap gap-1 w-full">
             {selected.length > 0 ? (
               selected.slice(0, 2).map((s) => (
-                <Badge key={s} variant="secondary" className="bg-primary/5 text-primary border-none rounded-lg text-[10px] py-0 px-2 font-black uppercase">
+                <Badge key={s} variant="secondary" size="sm" className="bg-primary/5 text-primary border-none rounded-lg text-[10px] py-0 px-2 font-black uppercase">
                   {s}
                 </Badge>
               ))
             ) : (
-              <span className="text-slate-400 font-bold text-sm">{isLoading ? 'Loading...' : placeholder}</span>
+              <span className="text-slate-400 font-bold text-xs">{isLoading ? 'Loading...' : placeholder}</span>
             )}
             {selected.length > 2 && <span className="text-[10px] font-black text-primary">+{selected.length - 2}</span>}
           </div>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0 rounded-2xl shadow-2xl border-none" align="start">
-        <div className="p-4 border-b">
+      <PopoverContent className="w-[280px] p-0 rounded-2xl shadow-2xl border-none" align="start">
+        <div className="p-3 border-b">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" />
             <input 
               placeholder={`Search ${label}...`} 
-              className="w-full pl-9 h-10 rounded-xl bg-slate-50/50 border-none outline-none text-sm font-medium focus:ring-1 focus:ring-primary/20"
+              className="w-full pl-8 h-8 rounded-lg bg-slate-50/50 border-none outline-none text-xs font-medium focus:ring-1 focus:ring-primary/20"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
         </div>
-        <ScrollArea className="h-72 p-2">
+        <ScrollArea className="h-64 p-2">
           <div className="space-y-1">
             {filteredOptions.length === 0 && (
-              <p className="text-xs text-slate-400 p-4 text-center">No options found</p>
+              <p className="text-xs text-slate-400 p-3 text-center">No options found</p>
             )}
             {filteredOptions.map((option) => (
               <div 
                 key={option} 
-                className="flex items-center space-x-3 p-2.5 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors"
+                className="flex items-center space-x-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
                 onClick={() => onToggle(option)}
               >
                 <Checkbox 
+                  size="sm"
                   checked={selected.includes(option)} 
-                  className="rounded-md border-slate-200 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                  className="rounded border-slate-200 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                   onCheckedChange={() => onToggle(option)}
                 />
-                <span className="text-sm font-bold text-slate-700">{option}</span>
+                <span className="text-xs font-bold text-slate-700">{option}</span>
               </div>
             ))}
           </div>
@@ -160,7 +162,7 @@ export default function MapLeadProSaaS() {
         <Sidebar />
         <main className="flex-1 flex flex-col h-full overflow-hidden">
           <Header />
-          <div className="flex-1 overflow-y-auto p-4 lg:p-8 custom-scrollbar space-y-8">
+          <div className="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar space-y-6">
             <DashboardContent />
           </div>
         </main>
@@ -181,44 +183,46 @@ function Sidebar() {
 
   return (
     <aside className="w-64 bg-white border-r flex flex-col shrink-0 z-30 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
-      <div className="p-8 flex items-center gap-3">
-        <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white shadow-xl shadow-primary/20">
-          <MapIcon className="w-6 h-6" />
+      <div className="p-6 flex items-center gap-2">
+        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white shadow-lg shadow-primary/20">
+          <MapIcon className="w-4 h-4" />
         </div>
-        <span className="font-black text-2xl tracking-tighter text-slate-900">MapLead<span className="text-primary italic">Pro</span></span>
+        <span className="font-black text-xl tracking-tighter text-slate-900">MapLead<span className="text-primary italic">Pro</span></span>
       </div>
       
-      <nav className="flex-1 px-4 space-y-2 mt-4">
+      <nav className="flex-1 px-3 space-y-1 mt-3">
         {menuItems.map((item) => (
-          <button
+          <Button
             key={item.href}
+            variant="ghost"
+            size="sm"
             onClick={() => setActive(item.href)}
             className={cn(
-              "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all duration-300",
+              "w-full justify-start gap-2 px-3 py-2 rounded-lg text-sm font-bold transition-all duration-300",
               active === item.href 
-                ? "bg-primary text-white shadow-lg shadow-primary/25" 
+                ? "bg-primary text-white shadow-md shadow-primary/25" 
                 : "text-slate-400 hover:bg-slate-50 hover:text-slate-900"
             )}
           >
-            <item.icon className={cn("w-5 h-5", active === item.href ? "text-white" : "text-slate-300")} />
+            <item.icon className={cn("w-4 h-4", active === item.href ? "text-white" : "text-slate-300")} />
             {item.label}
-          </button>
+          </Button>
         ))}
       </nav>
 
-      <div className="p-6 border-t bg-slate-50/50">
-        <div className="bg-slate-900 rounded-3xl p-6 text-white relative overflow-hidden group mb-6 shadow-2xl">
-          <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-125 transition-transform duration-500">
-            <Sparkles className="w-10 h-10" />
+      <div className="p-4 border-t bg-slate-50/50 mt-auto">
+        <div className="bg-slate-900 rounded-2xl p-4 text-white relative overflow-hidden group mb-4 shadow-xl">
+          <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:scale-125 transition-transform duration-500">
+            <Sparkles className="w-8 h-8" />
           </div>
-          <p className="text-[10px] font-black text-primary mb-2 tracking-[0.2em]">DATA ENGINE</p>
-          <p className="text-sm font-bold mb-4 leading-tight">Harvesting 500+ Leads real-time</p>
-          <Button size="sm" className="w-full bg-white text-slate-900 hover:bg-slate-100 rounded-xl h-9 font-black text-xs">
+          <p className="text-[10px] font-black text-primary mb-1 tracking-[0.2em]">DATA ENGINE</p>
+          <p className="text-xs font-bold mb-3 leading-tight">Harvesting 500+ Leads real-time</p>
+          <Button size="xs" className="w-full bg-white text-slate-900 hover:bg-slate-100 rounded-lg h-7 font-black text-[10px]">
             Pro Active
           </Button>
         </div>
-        <Button variant="ghost" className="w-full justify-start text-slate-400 font-bold gap-3 hover:text-destructive hover:bg-destructive/5 rounded-xl">
-          <LogOut className="w-5 h-5" />
+        <Button variant="ghost" size="sm" className="w-full justify-start text-slate-400 font-bold gap-2 hover:text-destructive hover:bg-destructive/5 rounded-lg">
+          <LogOut className="w-4 h-4" />
           Sign Out
         </Button>
       </div>
@@ -228,21 +232,23 @@ function Sidebar() {
 
 function Header() {
   return (
-    <header className="h-20 border-b bg-white/80 backdrop-blur-md flex items-center justify-between px-8 z-20 sticky top-0">
+    <header className="h-16 border-b bg-white/80 backdrop-blur-md flex items-center justify-between px-6 z-20 sticky top-0">
       <div className="flex flex-col">
         <div className="flex items-center gap-2 mb-0.5">
-          <h1 className="font-black text-xl text-slate-900 tracking-tight">Intelligence Dashboard</h1>
-          <span className="bg-green-100 text-green-700 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest">Live Engine</span>
+          <h1 className="font-black text-lg text-slate-900 tracking-tight">Intelligence Dashboard</h1>
+          <Badge size="sm" className="bg-green-100 text-green-700 text-[10px] font-black px-2 py-0 rounded-full uppercase tracking-widest">
+            Live Engine
+          </Badge>
         </div>
-        <p className="text-xs text-slate-400 font-medium tracking-tight">Real-time business harvesting & extraction</p>
+        <p className="text-[10px] text-slate-400 font-medium tracking-tight">Real-time business harvesting & extraction</p>
       </div>
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-4">
         <div className="flex flex-col items-end">
-          <p className="text-sm font-black text-slate-900">Enterprise User</p>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Full Extraction Access</p>
+          <p className="text-xs font-black text-slate-900">Enterprise User</p>
+          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Full Extraction Access</p>
         </div>
-        <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center border-4 border-white shadow-xl overflow-hidden ring-1 ring-slate-100">
-          <img src="https://picsum.photos/seed/alex-pro/100/100" alt="avatar" />
+        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center border-2 border-white shadow-lg overflow-hidden ring-1 ring-slate-100">
+          <img src="https://picsum.photos/seed/alex-pro/100/100" alt="avatar" className="w-full h-full object-cover" />
         </div>
       </div>
     </header>
@@ -334,7 +340,7 @@ function DashboardContent() {
             createdAt: new Date().toISOString(),
             website: r.website || 'N/A',
             phone: r.phone || 'N/A',
-            relevanceScore: 0, // Will be updated by enrichment
+            relevanceScore: 0,
             scrapingStatus: 'idle'
           } as Lead));
 
@@ -362,15 +368,12 @@ function DashboardContent() {
   const enrichLeads = async (leads: Lead[]) => {
     const leadsWithWebsites = leads.filter(l => l.website && l.website !== 'N/A');
     
-    // Process in batches to avoid overwhelming the Genkit flows
     for (const lead of leadsWithWebsites) {
       setResults(prev => prev.map(l => l.id === lead.id ? { ...l, scrapingStatus: 'loading' } : l));
       
       try {
-        // Step 1: Scrape the site for emails and content
         const enrichment = await scrapeWebsite({ url: lead.website });
         
-        // Step 2: Analyze relevance based on the scraped content and original sector
         let finalScore = 0;
         if (enrichment.success && enrichment.websiteContent) {
            const analysis = await analyzeProspectRelevance({
@@ -378,7 +381,7 @@ function DashboardContent() {
              searchQuery: `${lead.industry} in ${lead.city}`,
              targetIndustry: lead.industry
            });
-           finalScore = analysis.relevanceScore * 10; // Scale to 100
+           finalScore = analysis.relevanceScore * 10;
         }
 
         setResults(prev => prev.map(l => l.id === lead.id ? { 
@@ -422,6 +425,11 @@ function DashboardContent() {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(mainData), "Harvested Leads");
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(emailData), "Email Database");
     XLSX.writeFile(workbook, `MapLead_Pro_Extraction_${new Date().toISOString().split('T')[0]}.xlsx`);
+    
+    toast({
+      title: "Export Complete",
+      description: `Exported ${dataToExport.length} leads to Excel file.`
+    });
   };
 
   const paginatedResults = useMemo(() => {
@@ -437,16 +445,16 @@ function DashboardContent() {
   };
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700">
+    <div className="max-w-[1600px] mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
       
-      <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.06)] bg-white rounded-[2.5rem] overflow-visible ring-1 ring-slate-100/50 backdrop-blur-xl">
-        <CardContent className="p-2">
+      <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.06)] bg-white rounded-2xl overflow-visible ring-1 ring-slate-100/50 backdrop-blur-xl">
+        <CardContent className="p-1.5">
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-0 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
             
             <div className="flex-1">
               <MultiSelect 
                 label="Region (Country)" 
-                icon={<Globe className="w-3.5 h-3.5 text-primary" />}
+                icon={<Globe className="w-3 h-3 text-primary" />}
                 options={countries.map(c => c.name)}
                 selected={selectedCountries}
                 onToggle={(v) => toggleSelection(selectedCountries, setSelectedCountries, v)}
@@ -457,7 +465,7 @@ function DashboardContent() {
             <div className="flex-1">
               <MultiSelect 
                 label="Target City" 
-                icon={<MapPin className="w-3.5 h-3.5 text-primary" />}
+                icon={<MapPin className="w-3 h-3 text-primary" />}
                 options={allCities}
                 selected={selectedCities}
                 onToggle={(v) => toggleSelection(selectedCities, setSelectedCities, v)}
@@ -470,7 +478,7 @@ function DashboardContent() {
             <div className="flex-1">
               <MultiSelect 
                 label="Industry / Sector" 
-                icon={<SearchCode className="w-3.5 h-3.5 text-primary" />}
+                icon={<SearchCode className="w-3 h-3 text-primary" />}
                 options={SECTORS}
                 selected={selectedSectors}
                 onToggle={(v) => toggleSelection(selectedSectors, setSelectedSectors, v)}
@@ -478,16 +486,17 @@ function DashboardContent() {
               />
             </div>
 
-            <div className="p-4 lg:p-6 bg-slate-50/50 rounded-r-[2.2rem] flex items-center shrink-0">
+            <div className="p-3 lg:p-4 bg-slate-50/50 rounded-r-2xl flex items-center shrink-0">
               <Button 
+                size="default"
                 onClick={handleSearch} 
                 disabled={selectedCountries.length === 0 || selectedCities.length === 0 || selectedSectors.length === 0 || isSearching}
-                className="h-16 px-10 rounded-[1.5rem] bg-slate-900 hover:bg-black text-white font-black text-lg transition-all active:scale-95 shadow-2xl shadow-slate-900/20 gap-3"
+                className="h-12 px-8 rounded-xl bg-slate-900 hover:bg-black text-white font-black text-sm transition-all active:scale-95 shadow-xl shadow-slate-900/20 gap-2"
               >
                 {isSearching ? (
-                  <><Loader2 className="w-6 h-6 animate-spin" /> Harvesting...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Harvesting...</>
                 ) : (
-                  <><Search className="w-6 h-6" /> Deploy Search</>
+                  <><Search className="w-4 h-4" /> Deploy Search</>
                 )}
               </Button>
             </div>
@@ -495,27 +504,31 @@ function DashboardContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.03)] bg-white rounded-[2.5rem] overflow-hidden min-h-[600px] ring-1 ring-slate-100 flex flex-col">
-        <CardHeader className="flex flex-col lg:flex-row items-start lg:items-center justify-between border-b border-slate-50 p-10 bg-slate-50/20 gap-6">
+      <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.03)] bg-white rounded-2xl overflow-hidden min-h-[600px] ring-1 ring-slate-100 flex flex-col">
+        <CardHeader className="flex flex-col lg:flex-row items-start lg:items-center justify-between border-b border-slate-50 p-6 bg-slate-50/20 gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <CardTitle className="text-2xl font-black text-slate-900 tracking-tight">Intelligence Hub</CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-xl font-black text-slate-900 tracking-tight">Intelligence Hub</CardTitle>
               {results.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <span className="bg-primary/10 text-primary text-xs font-black px-4 py-1.5 rounded-full uppercase tracking-wider">
+                  <Badge size="sm" className="bg-primary/10 text-primary text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
                     {results.length} Real Leads
-                  </span>
+                  </Badge>
                 </div>
               )}
             </div>
-            <CardDescription className="text-slate-400 font-medium tracking-tight">
+            <CardDescription className="text-slate-400 text-xs font-medium tracking-tight">
               AI-powered website scraping and relevance analysis engine.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {results.length > 0 && (
-              <Button onClick={handleExport} className="h-14 px-8 rounded-2xl bg-primary text-white font-black hover:scale-105 transition-transform gap-3 shadow-xl shadow-primary/30">
-                <Download className="w-5 h-5" /> Export Data Engine
+              <Button 
+                size="sm"
+                onClick={handleExport} 
+                className="h-10 px-6 rounded-xl bg-primary text-white font-black hover:scale-105 transition-transform gap-2 shadow-lg shadow-primary/30"
+              >
+                <Download className="w-4 h-4" /> Export Data Engine
               </Button>
             )}
           </div>
@@ -523,16 +536,16 @@ function DashboardContent() {
 
         <CardContent className="p-0 flex-1 flex flex-col">
           {isSearching ? (
-            <div className="flex flex-col items-center justify-center py-40 space-y-8 animate-pulse">
+            <div className="flex flex-col items-center justify-center py-32 space-y-6 animate-pulse">
               <div className="relative">
-                <div className="w-32 h-32 border-[8px] border-primary/5 border-t-primary rounded-full animate-spin"></div>
+                <div className="w-24 h-24 border-[6px] border-primary/5 border-t-primary rounded-full animate-spin"></div>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <Database className="w-10 h-10 text-primary/30" />
+                  <Database className="w-8 h-8 text-primary/30" />
                 </div>
               </div>
-              <div className="text-center space-y-3">
-                <h3 className="font-black text-3xl text-slate-900 tracking-tight">Harvesting Real-Time Clusters...</h3>
-                <p className="text-slate-400 max-w-sm mx-auto font-bold uppercase tracking-widest text-[10px]">Processing multi-page results from Google Maps API</p>
+              <div className="text-center space-y-2">
+                <h3 className="font-black text-2xl text-slate-900 tracking-tight">Harvesting Real-Time Clusters...</h3>
+                <p className="text-slate-400 max-w-sm mx-auto font-bold uppercase tracking-widest text-[9px]">Processing multi-page results from Google Maps API</p>
               </div>
             </div>
           ) : results.length > 0 ? (
@@ -541,30 +554,30 @@ function DashboardContent() {
                 <Table className="border-collapse">
                   <TableHeader className="bg-slate-50/80 sticky top-0 z-10 border-b border-slate-100">
                     <TableRow className="border-none">
-                      <TableHead className="w-16 py-8 px-10 text-center">
+                      <TableHead className="w-12 py-4 px-6 text-center">
                         <button 
                           onClick={() => {
                             if (selectedLeads.size === results.length) setSelectedLeads(new Set());
                             else setSelectedLeads(new Set(results.map(r => r.id)));
                           }}
-                          className="w-6 h-6 rounded-lg border-2 border-slate-200 flex items-center justify-center"
+                          className="w-5 h-5 rounded border-2 border-slate-200 flex items-center justify-center"
                         >
-                          {selectedLeads.size === results.length && <Check className="w-3.5 h-3.5 text-primary font-black" />}
+                          {selectedLeads.size === results.length && <Check className="w-3 h-3 text-primary font-black" />}
                         </button>
                       </TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Company</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Phone</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Address</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Sector</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Emails Found</TableHead>
-                      <TableHead className="font-black text-slate-400 uppercase text-[10px] tracking-widest">Match Rate</TableHead>
-                      <TableHead className="text-right font-black text-slate-400 uppercase text-[10px] tracking-widest px-10">Status</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Company</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Phone</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Address</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Sector</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Emails Found</TableHead>
+                      <TableHead className="font-black text-slate-400 uppercase text-[9px] tracking-widest py-4">Match Rate</TableHead>
+                      <TableHead className="text-right font-black text-slate-400 uppercase text-[9px] tracking-widest px-6 py-4">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedResults.map((lead) => (
                       <TableRow key={lead.id} className="group hover:bg-slate-50/40 transition-all border-slate-50 border-b last:border-none">
-                        <TableCell className="px-10">
+                        <TableCell className="px-6 py-4">
                           <button 
                             onClick={() => {
                               const next = new Set(selectedLeads);
@@ -573,80 +586,80 @@ function DashboardContent() {
                               setSelectedLeads(next);
                             }}
                             className={cn(
-                              "w-6 h-6 rounded-lg border-2 transition-all flex items-center justify-center mx-auto",
-                              selectedLeads.has(lead.id) ? "border-primary bg-primary text-white shadow-lg shadow-primary/30" : "border-slate-200"
+                              "w-5 h-5 rounded border-2 transition-all flex items-center justify-center mx-auto",
+                              selectedLeads.has(lead.id) ? "border-primary bg-primary text-white shadow-md shadow-primary/30" : "border-slate-200"
                             )}
                           >
-                            {selectedLeads.has(lead.id) && <Check className="w-3.5 h-3.5" />}
+                            {selectedLeads.has(lead.id) && <Check className="w-3 h-3" />}
                           </button>
                         </TableCell>
-                        <TableCell className="py-8 min-w-[200px]">
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                              <Building2 className="w-6 h-6" />
+                        <TableCell className="py-4 min-w-[180px]">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
+                              <Building2 className="w-5 h-5" />
                             </div>
                             <div>
-                              <p className="font-black text-slate-900 text-sm mb-0.5 truncate">{lead.name}</p>
-                              <div className="flex items-center gap-2">
-                                <a href={lead.website !== 'N/A' ? lead.website : '#'} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1 uppercase">
-                                  {lead.website !== 'N/A' ? 'Official Site' : 'No Site'} <ExternalLink className="w-2.5 h-2.5" />
+                              <p className="font-black text-slate-900 text-xs mb-0.5 truncate max-w-[150px]">{lead.name}</p>
+                              <div className="flex items-center gap-1">
+                                <a href={lead.website !== 'N/A' ? lead.website : '#'} target="_blank" rel="noopener noreferrer" className="text-[9px] font-bold text-primary hover:underline flex items-center gap-1 uppercase">
+                                  {lead.website !== 'N/A' ? 'Official Site' : 'No Site'} <ExternalLink className="w-2 h-2" />
                                 </a>
                               </div>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="font-bold text-slate-600 text-xs tabular-nums">
+                        <TableCell className="font-bold text-slate-600 text-[11px] tabular-nums">
                           {lead.phone}
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
-                          <p className="text-[11px] text-slate-500 font-medium truncate">
+                        <TableCell className="max-w-[180px]">
+                          <p className="text-[10px] text-slate-500 font-medium truncate">
                             {lead.address}
                           </p>
                         </TableCell>
                         <TableCell>
-                          <span className="bg-slate-100 text-slate-600 text-[10px] font-black px-2.5 py-1 rounded-lg uppercase tracking-wider">
+                          <Badge size="sm" className="bg-slate-100 text-slate-600 text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
                             {lead.industry}
-                          </span>
+                          </Badge>
                         </TableCell>
                         <TableCell>
-                          <div className="space-y-1">
+                          <div className="space-y-0.5">
                             {lead.emails && lead.emails.length > 0 ? (
-                              lead.emails.map((e, i) => (
-                                <div key={i} className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                                  <Mail className="w-3.5 h-3.5 text-primary" />
+                              lead.emails.slice(0, 2).map((e, i) => (
+                                <div key={i} className="flex items-center gap-1 text-[10px] font-bold text-slate-700">
+                                  <Mail className="w-2.5 h-2.5 text-primary" />
                                   {e.address}
                                 </div>
                               ))
                             ) : lead.scrapingStatus === 'loading' ? (
-                              <div className="flex items-center gap-2 text-xs text-primary animate-pulse font-bold">
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Extracting...
+                              <div className="flex items-center gap-1 text-[10px] text-primary animate-pulse font-bold">
+                                <Loader2 className="w-2.5 h-2.5 animate-spin" /> Extracting...
                               </div>
                             ) : (
-                              <span className="text-slate-300 text-xs font-medium italic">Not Found</span>
+                              <span className="text-slate-300 text-[9px] font-medium italic">Not Found</span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                          <div className="flex items-center gap-2">
+                            <div className="w-12 bg-slate-100 rounded-full h-1 overflow-hidden">
                               <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${lead.relevanceScore || 0}%` }} />
                             </div>
-                            <span className="text-xs font-black text-primary">{lead.relevanceScore || 0}%</span>
+                            <span className="text-[10px] font-black text-primary">{lead.relevanceScore || 0}%</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right px-10">
+                        <TableCell className="text-right px-6">
                           <div className="flex justify-end">
                             {lead.scrapingStatus === 'success' ? (
-                              <div className="bg-green-100 text-green-700 p-1.5 rounded-lg border border-green-200 shadow-sm animate-in zoom-in-50 duration-300">
-                                <Trophy className="w-4 h-4" />
+                              <div className="bg-green-100 text-green-700 p-1 rounded border border-green-200 shadow-sm animate-in zoom-in-50 duration-300">
+                                <Trophy className="w-3 h-3" />
                               </div>
                             ) : lead.scrapingStatus === 'loading' ? (
-                              <div className="bg-blue-100 text-blue-700 p-1.5 rounded-lg animate-spin">
-                                <Loader2 className="w-4 h-4" />
+                              <div className="bg-blue-100 text-blue-700 p-1 rounded animate-spin">
+                                <Loader2 className="w-3 h-3" />
                               </div>
                             ) : (
-                              <div className="bg-slate-100 text-slate-400 p-1.5 rounded-lg border border-slate-200">
-                                <Database className="w-4 h-4" />
+                              <div className="bg-slate-100 text-slate-400 p-1 rounded border border-slate-200">
+                                <Database className="w-3 h-3" />
                               </div>
                             )}
                           </div>
@@ -657,29 +670,43 @@ function DashboardContent() {
                 </Table>
               </div>
               
-              <div className="p-8 border-t bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-6">
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-[0.15em]">
+              <div className="p-5 border-t bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">
                   Showing <span className="text-slate-900">{((currentPage - 1) * ITEMS_PER_PAGE) + 1}</span> to <span className="text-slate-900">{Math.min(currentPage * ITEMS_PER_PAGE, results.length)}</span> of <span className="text-slate-900">{results.length}</span> harvested leads
                 </div>
-                <div className="flex items-center gap-3">
-                  <Button variant="outline" size="icon" className="rounded-xl border-slate-200" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}>
-                    <ChevronLeft className="w-5 h-5" />
+                <div className="flex items-center gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="rounded-lg border-slate-200 h-8 w-8 p-0" 
+                    disabled={currentPage === 1} 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
                   </Button>
-                  <Button variant="outline" size="icon" className="rounded-xl border-slate-200" disabled={currentPage === totalPages} onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}>
-                    <ChevronRight className="w-5 h-5" />
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="rounded-lg border-slate-200 h-8 w-8 p-0" 
+                    disabled={currentPage === totalPages} 
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  >
+                    <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-40 text-center px-10 space-y-8">
-              <div className="w-32 h-32 bg-slate-50 rounded-[2.5rem] flex items-center justify-center border-4 border-white shadow-2xl relative">
-                <div className="absolute -top-3 -right-3 w-10 h-10 bg-primary rounded-full flex items-center justify-center text-white shadow-lg shadow-primary/30"><Target className="w-5 h-5" /></div>
-                <Search className="w-12 h-12 text-slate-200" />
+            <div className="flex flex-col items-center justify-center py-32 text-center px-6 space-y-6">
+              <div className="w-24 h-24 bg-slate-50 rounded-2xl flex items-center justify-center border-4 border-white shadow-xl relative">
+                <div className="absolute -top-2 -right-2 w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white shadow-md shadow-primary/30">
+                  <Target className="w-4 h-4" />
+                </div>
+                <Search className="w-10 h-10 text-slate-200" />
               </div>
-              <div className="space-y-3">
-                <h3 className="font-black text-4xl text-slate-900 tracking-tight">Intelligence Engine Ready</h3>
-                <p className="text-slate-400 text-lg max-w-md mx-auto leading-relaxed font-medium">
+              <div className="space-y-2">
+                <h3 className="font-black text-2xl text-slate-900 tracking-tight">Intelligence Engine Ready</h3>
+                <p className="text-slate-400 text-sm max-w-md mx-auto leading-relaxed font-medium">
                   Deploy the extraction engine to harvest business clusters across global regions.
                 </p>
               </div>
