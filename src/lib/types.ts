@@ -53,9 +53,5 @@ export const SECTORS = [
   'Finance & Accounting',
   'Construction & Architecture',
   'Retail & E-commerce',
-  'Dental Clinics',
-  'Beauty Salons',
-  'Gyms & Fitness',
-  'Auto Repair',
   'Law Firms'
 ];
