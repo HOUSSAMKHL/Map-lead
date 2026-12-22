@@ -1,3 +1,5 @@
+import { GERMANY_CITIES } from './germany-cities';
+
 export const SEEDED_CITIES: Record<string, string[]> = {
   // France
   'France': [
@@ -46,14 +48,8 @@ export const SEEDED_CITIES: Record<string, string[]> = {
     'Ostend', 'Tournai', 'Genk', 'Seraing', 'Roeselare', 'Mouscron', 'Verviers'
   ],
 
-  // Germany
-  'Germany': [
-    'Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Cologne', 'Stuttgart', 'Düsseldorf', 'Leipzig',
-    'Dortmund', 'Essen', 'Bremen', 'Dresden', 'Hanover', 'Nuremberg', 'Duisburg', 'Bochum',
-    'Wuppertal', 'Bielefeld', 'Bonn', 'Münster', 'Karlsruhe', 'Mannheim', 'Augsburg',
-    'Wiesbaden', 'Gelsenkirchen', 'Mönchengladbach', 'Braunschweig', 'Chemnitz', 'Kiel',
-    'Aachen', 'Halle', 'Magdeburg', 'Freiburg', 'Krefeld', 'Lübeck', 'Oberhausen', 'Erfurt'
-  ],
+  // Germany (Complete official list of all 2,032 German Städte)
+  'Germany': GERMANY_CITIES,
 
   // United States
   'United States': [
