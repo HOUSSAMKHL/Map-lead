@@ -15,7 +15,8 @@ import {
   ExternalLink, 
   Sparkles,
   Filter,
-  Check
+  Check,
+  Target
 } from 'lucide-react';
 import { 
   Select, 
@@ -28,6 +29,7 @@ import { searchPlaces } from '@/ai/flows/search-places-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { Lead, COUNTRIES, SECTORS, CountryData } from '@/lib/types';
+import { getCitiesForCountry } from '@/lib/data/cities';
 import { cn } from '@/lib/utils';
 
 export default function SearchPage() {
@@ -36,42 +38,42 @@ export default function SearchPage() {
   const [cities, setCities] = useState<string[]>([]);
   const [city, setCity] = useState<string>('');
   const [sector, setSector] = useState<string>('');
+  const [targetCount, setTargetCount] = useState<number>(100);
   const [isSearching, setIsSearching] = useState(false);
   const [isCitiesLoading, setIsCitiesLoading] = useState(false);
   const [results, setResults] = useState<Lead[]>([]);
   const [extractionProgress, setExtractionProgress] = useState(0);
   const { toast } = useToast();
 
-  // Load countries dynamically for "All Countries" support
   useEffect(() => {
-    fetch('https://restcountries.com/v3.1/all?fields=name,cca2')
-      .then(res => res.json())
-      .then(data => {
-        const list = data.map((c: any) => ({ name: c.name.common, code: c.cca2 }))
-          .sort((a: any, b: any) => a.name.localeCompare(b.name));
-        setCountries(list);
+    setCountries(COUNTRIES);
+    fetch('/api/countries')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) setCountries(data);
       })
-      .catch(() => setCountries(COUNTRIES)); // Fallback to static list
+      .catch(() => setCountries(COUNTRIES));
   }, []);
 
-  // Load cities dynamically when country changes
+  // Load cities dynamically when country changes with zero network delay
   useEffect(() => {
-    if (!country) return;
+    if (!country) {
+      setCities([]);
+      setCity('');
+      return;
+    }
     setIsCitiesLoading(true);
-    setCities([]);
     setCity('');
     
-    fetch('https://countriesnow.space/api/v0.1/countries/cities', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ country })
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data.data) setCities(data.data.sort());
-        setIsCitiesLoading(false);
-      })
-      .catch(() => setIsCitiesLoading(false));
+    try {
+      const list = getCitiesForCountry(country);
+      setCities(list);
+    } catch (err) {
+      console.error('Failed to load cities:', err);
+    } finally {
+      setIsCitiesLoading(false);
+    }
   }, [country]);
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -83,11 +85,12 @@ export default function SearchPage() {
     setResults([]);
 
     try {
+      const maxPagesToFetch = Math.max(1, Math.ceil(targetCount / 20));
       const { results: rawResults } = await searchPlaces({
         keyword: sector,
         city,
         country,
-        maxPages: 5
+        maxPages: maxPagesToFetch
       });
 
       if (!rawResults || rawResults.length === 0) {
@@ -100,7 +103,7 @@ export default function SearchPage() {
         return;
       }
 
-      const formattedResults: Lead[] = rawResults.map(r => ({
+      const formattedResults: Lead[] = rawResults.slice(0, targetCount).map(r => ({
         ...r,
         industry: sector,
         city,
@@ -184,6 +187,24 @@ export default function SearchPage() {
                     {SECTORS.map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex-1 px-6 py-4 flex flex-col justify-center gap-1.5 min-w-[200px]">
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2">
+                  <Target className="w-3 h-3 text-primary" /> Target Companies
+                </label>
+                <Select value={String(targetCount)} onValueChange={(v) => setTargetCount(Number(v))}>
+                  <SelectTrigger className="border-none shadow-none focus:ring-0 p-0 h-auto font-bold text-slate-900">
+                    <SelectValue placeholder="Target Count" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="20">20 Companies (Fast)</SelectItem>
+                    <SelectItem value="50">50 Companies</SelectItem>
+                    <SelectItem value="100">100 Companies</SelectItem>
+                    <SelectItem value="200">200 Companies</SelectItem>
+                    <SelectItem value="500">500 Companies (Max)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -1,3 +1,6 @@
+import { SEEDED_COUNTRIES, CountryItem } from './data/countries';
+import { FLAT_SECTORS } from './data/industries';
+
 export interface LeadEmail {
   address: string;
   type: 'recruiter/HR' | 'general/contact';
@@ -26,32 +29,11 @@ export interface Lead {
 export interface CountryData {
   name: string;
   code: string;
+  flag?: string;
+  region?: string;
+  phoneCode?: string;
 }
 
-export const COUNTRIES: CountryData[] = [
-  { name: 'United States', code: 'US' },
-  { name: 'United Kingdom', code: 'GB' },
-  { name: 'Germany', code: 'DE' },
-  { name: 'France', code: 'FR' },
-  { name: 'Canada', code: 'CA' },
-  { name: 'Australia', code: 'AU' },
-  { name: 'India', code: 'IN' },
-  { name: 'Japan', code: 'JP' },
-  { name: 'Brazil', code: 'BR' },
-  { name: 'Spain', code: 'ES' },
-  { name: 'Italy', code: 'IT' },
-];
+export const COUNTRIES: CountryData[] = SEEDED_COUNTRIES;
 
-export const SECTORS = [
-  'IT & Software',
-  'Restaurants & Cafes',
-  'Marketing Agencies',
-  'Real Estate',
-  'Healthcare & Clinics',
-  'Education & Schools',
-  'Legal Services',
-  'Finance & Accounting',
-  'Construction & Architecture',
-  'Retail & E-commerce',
-  'Law Firms'
-];
+export const SECTORS: string[] = FLAT_SECTORS;

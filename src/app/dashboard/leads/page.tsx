@@ -35,6 +35,7 @@ import { Lead } from '@/lib/types';
 const mockLeads: Lead[] = [
   {
     id: '1',
+    placeId: 'place-1',
     name: 'TechFlow Solutions',
     address: 'Unter den Linden 21, Berlin',
     phone: '+49 30 12345678',
@@ -51,6 +52,7 @@ const mockLeads: Lead[] = [
   },
   {
     id: '2',
+    placeId: 'place-2',
     name: 'Berlin Digital Agency',
     address: 'Friedrichstraße 100, Berlin',
     phone: '+49 30 87654321',
@@ -66,6 +68,7 @@ const mockLeads: Lead[] = [
   },
   {
     id: '3',
+    placeId: 'place-3',
     name: 'Paris Gastronomy Group',
     address: 'Champs-Élysées 5, Paris',
     phone: '+33 1 4567 8901',
@@ -88,7 +91,7 @@ export default function LeadsPage() {
     // Generate CSV simulation
     const headers = "Name,Industry,City,Country,Website,Emails\n";
     const csv = mockLeads.map(l => 
-      `${l.name},${l.industry},${l.city},${l.country},${l.website},"${l.emails.map(e => e.address).join('; ')}"`
+      `${l.name},${l.industry},${l.city},${l.country},${l.website},"${(l.emails || []).map(e => e.address).join('; ')}"`
     ).join('\n');
     
     const blob = new Blob([headers + csv], { type: 'text/csv' });
@@ -162,7 +165,7 @@ export default function LeadsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
-                        {lead.emails.map((e, i) => (
+                        {lead.emails?.map((e, i) => (
                           <div key={i} className="flex items-center gap-1.5">
                             <span className="text-sm">{e.address}</span>
                             <span className={`text-[10px] px-1 rounded-full uppercase font-bold ${

@@ -1,14 +1,14 @@
 'use server';
 /**
- * @fileOverview A flow for analyzing business prospect relevance.
+ * @fileOverview A flow for analyzing business prospect relevance with resilient fallback.
  *
  * - analyzeProspectRelevance - A function that analyzes the relevance of a business prospect.
  * - AnalyzeProspectRelevanceInput - The input type for the analyzeProspectRelevance function.
  * - AnalyzeProspectRelevanceOutput - The return type for the analyzeProspectRelevance function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 
 const AnalyzeProspectRelevanceInputSchema = z.object({
   websiteContent: z.string().describe('The scraped content of the business website.'),
@@ -25,8 +25,8 @@ export type AnalyzeProspectRelevanceOutput = z.infer<typeof AnalyzeProspectRelev
 
 const analyzeProspectRelevancePrompt = ai.definePrompt({
   name: 'analyzeProspectRelevancePrompt',
-  input: {schema: AnalyzeProspectRelevanceInputSchema},
-  output: {schema: AnalyzeProspectRelevanceOutputSchema},
+  input: { schema: AnalyzeProspectRelevanceInputSchema },
+  output: { schema: AnalyzeProspectRelevanceOutputSchema },
   prompt: `You are an AI analyst designed to assess business prospects. Your task is to analyze the provided website content for a business and determine its main offerings, then rate its relevance to a given search query and target industry.
 
 Based on the following information:
@@ -44,6 +44,35 @@ Ensure the output strictly adheres to the JSON schema:
 {{outputSchema}}`,
 });
 
+/**
+ * Fallback relevance scoring based on keyword overlap when AI service is unavailable
+ */
+function calculateFallbackRelevance(content: string, industry: string, query: string): { summary: string; relevanceScore: number } {
+  const text = (content + ' ' + query).toLowerCase();
+  const industryTerms = industry.toLowerCase().split(/[&,/ -]+/).filter(w => w.length > 2);
+
+  let matchCount = 0;
+  for (const term of industryTerms) {
+    if (text.includes(term)) {
+      matchCount++;
+    }
+  }
+
+  // Calculate score between 5 and 9 if matching, or 4 if generic
+  let score = 5;
+  if (industryTerms.length > 0) {
+    const ratio = matchCount / industryTerms.length;
+    score = Math.min(10, Math.max(3, Math.round(5 + ratio * 4)));
+  }
+
+  const cleanSummary = content.slice(0, 180).trim() || `${industry} business match.`;
+
+  return {
+    summary: cleanSummary,
+    relevanceScore: score
+  };
+}
+
 const analyzeProspectRelevanceFlow = ai.defineFlow(
   {
     name: 'analyzeProspectRelevanceFlow',
@@ -51,11 +80,16 @@ const analyzeProspectRelevanceFlow = ai.defineFlow(
     outputSchema: AnalyzeProspectRelevanceOutputSchema,
   },
   async (input) => {
-    const {output} = await analyzeProspectRelevancePrompt(input);
-    if (!output) {
-      throw new Error('Failed to get output from prompt.');
+    try {
+      const { output } = await analyzeProspectRelevancePrompt(input);
+      if (output && typeof output.relevanceScore === 'number') {
+        return output;
+      }
+      return calculateFallbackRelevance(input.websiteContent, input.targetIndustry, input.searchQuery);
+    } catch (error: any) {
+      // Graceful fallback when Gemini API key is restricted or blocked
+      return calculateFallbackRelevance(input.websiteContent, input.targetIndustry, input.searchQuery);
     }
-    return output;
   }
 );
 

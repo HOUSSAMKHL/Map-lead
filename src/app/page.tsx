@@ -30,7 +30,10 @@ import {
   Target,
   Trophy,
   X,
-  ChevronDown
+  ChevronDown,
+  FilterX,
+  Trash2,
+  ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -51,13 +54,28 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { SECTORS, Lead, CountryData } from '@/lib/types';
+import { SECTORS, Lead, CountryData, COUNTRIES } from '@/lib/types';
 import { searchPlaces } from '@/ai/flows/search-places-flow';
 import { scrapeWebsite } from '@/ai/flows/scrape-website-flow';
 import { analyzeProspectRelevance } from '@/ai/flows/analyze-prospect-relevance';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase';
+import { 
+  getExportedPlaceIds, 
+  recordExportedLeads, 
+  getExportedLeadsCount, 
+  clearExportedHistory, 
+  isLeadExported 
+} from '@/lib/export-history';
+import { getCitiesForCountries } from '@/lib/data/cities';
 
 const ITEMS_PER_PAGE = 50;
 
@@ -97,7 +115,7 @@ function MultiSelect({ label, icon, options, selected, onToggle, placeholder, di
           <div className="flex flex-wrap gap-1 w-full">
             {selected.length > 0 ? (
               selected.slice(0, 2).map((s) => (
-                <Badge key={s} variant="secondary" size="sm" className="bg-primary/5 text-primary border-none rounded-lg text-[10px] py-0 px-2 font-black uppercase">
+                <Badge key={s} variant="secondary" className="bg-primary/5 text-primary border-none rounded-lg text-[10px] py-0 px-2 font-black uppercase">
                   {s}
                 </Badge>
               ))
@@ -132,7 +150,6 @@ function MultiSelect({ label, icon, options, selected, onToggle, placeholder, di
                 onClick={() => onToggle(option)}
               >
                 <Checkbox 
-                  size="sm"
                   checked={selected.includes(option)} 
                   className="rounded border-slate-200 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                   onCheckedChange={() => onToggle(option)}
@@ -217,7 +234,7 @@ function Sidebar() {
           </div>
           <p className="text-[10px] font-black text-primary mb-1 tracking-[0.2em]">DATA ENGINE</p>
           <p className="text-xs font-bold mb-3 leading-tight">Harvesting 500+ Leads real-time</p>
-          <Button size="xs" className="w-full bg-white text-slate-900 hover:bg-slate-100 rounded-lg h-7 font-black text-[10px]">
+          <Button size="sm" className="w-full bg-white text-slate-900 hover:bg-slate-100 rounded-lg h-7 font-black text-[10px]">
             Pro Active
           </Button>
         </div>
@@ -236,7 +253,7 @@ function Header() {
       <div className="flex flex-col">
         <div className="flex items-center gap-2 mb-0.5">
           <h1 className="font-black text-lg text-slate-900 tracking-tight">Intelligence Dashboard</h1>
-          <Badge size="sm" className="bg-green-100 text-green-700 text-[10px] font-black px-2 py-0 rounded-full uppercase tracking-widest">
+          <Badge className="bg-green-100 text-green-700 text-[10px] font-black px-2 py-0 rounded-full uppercase tracking-widest">
             Live Engine
           </Badge>
         </div>
@@ -261,20 +278,33 @@ function DashboardContent() {
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
+  const [targetLeadCount, setTargetLeadCount] = useState<number>(100);
+  const [filterMode, setFilterMode] = useState<'all' | 'website' | 'email'>('all');
   const [isSearching, setIsSearching] = useState(false);
   const [isCitiesLoading, setIsCitiesLoading] = useState(false);
   const [results, setResults] = useState<Lead[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
+  const [excludeExported, setExcludeExported] = useState<boolean>(true);
+  const [exportedCount, setExportedCount] = useState<number>(0);
+  const [excludedInCurrentSearch, setExcludedInCurrentSearch] = useState<number>(0);
   const { toast } = useToast();
 
   useEffect(() => {
-    fetch('https://restcountries.com/v3.1/all?fields=name,cca2')
-      .then(res => res.json())
-      .then(data => {
-        const list = data.map((c: any) => ({ name: c.name.common, code: c.cca2 })).sort((a: any, b: any) => a.name.localeCompare(b.name));
-        setCountries(list);
-      });
+    setExportedCount(getExportedLeadsCount());
+  }, []);
+
+  useEffect(() => {
+    // Immediate initialization of countries without waiting for network
+    setCountries(COUNTRIES);
+
+    fetch('/api/countries')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) setCountries(data);
+      })
+      .catch(() => setCountries(COUNTRIES));
   }, []);
 
   useEffect(() => {
@@ -286,25 +316,16 @@ function DashboardContent() {
 
     setIsCitiesLoading(true);
     
-    const fetchPromises = selectedCountries.map(country => 
-      fetch('https://countriesnow.space/api/v0.1/countries/cities', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ country: country.toLowerCase() })
-      }).then(res => res.json())
-    );
-
-    Promise.all(fetchPromises)
-      .then(resultsArray => {
-        const combinedCities = resultsArray.flatMap(res => res.data || []).sort();
-        setAllCities([...new Set(combinedCities)]);
-        setIsCitiesLoading(false);
-      })
-      .catch(() => {
-        setIsCitiesLoading(false);
-        toast({ variant: "destructive", title: "City API Error", description: "Failed to load cities for one or more regions." });
-      });
-  }, [selectedCountries, toast]);
+    // Direct instant in-memory resolution (0.01ms, never fails with 500 error)
+    try {
+      const localCities = getCitiesForCountries(selectedCountries);
+      setAllCities(localCities);
+    } catch (err) {
+      console.error('Failed to get cities locally:', err);
+    } finally {
+      setIsCitiesLoading(false);
+    }
+  }, [selectedCountries]);
 
   const handleSearch = async () => {
     if (selectedCountries.length === 0 || selectedCities.length === 0 || selectedSectors.length === 0) {
@@ -316,44 +337,63 @@ function DashboardContent() {
     setCurrentPage(1);
     setSelectedLeads(new Set());
     setResults([]);
+    setExcludedInCurrentSearch(0);
     
     try {
       let aggregatedLeads: Lead[] = [];
-      const MAX_PAGES_TOTAL = 25; 
+      const exportedIds = excludeExported ? getExportedPlaceIds() : new Set<string>();
+      let totalSkippedExported = 0;
       
       for (const sector of selectedSectors) {
         for (const city of selectedCities) {
-          if (aggregatedLeads.length >= 500) break;
+          if (aggregatedLeads.length >= targetLeadCount) break;
 
+          // Request enough pages to compensate for potential skipped leads
+          const remainingNeeded = targetLeadCount - aggregatedLeads.length;
+          const neededPages = Math.min(25, Math.max(1, Math.ceil(remainingNeeded / 15)));
+          
           const { results: rawResults } = await searchPlaces({
             keyword: sector,
             city,
             country: selectedCountries[0], 
-            maxPages: Math.ceil(MAX_PAGES_TOTAL / (selectedCities.length * selectedSectors.length))
+            maxPages: neededPages
           });
 
-          const formattedResults: Lead[] = rawResults.map(r => ({
-            ...r,
-            industry: sector,
-            city,
-            country: selectedCountries[0],
-            createdAt: new Date().toISOString(),
-            website: r.website || 'N/A',
-            phone: r.phone || 'N/A',
-            relevanceScore: 0,
-            scrapingStatus: 'idle'
-          } as Lead));
+          const formattedResults: Lead[] = [];
+          for (const r of rawResults) {
+            if (excludeExported && exportedIds.has(r.placeId)) {
+              totalSkippedExported++;
+              continue;
+            }
+            formattedResults.push({
+              ...r,
+              industry: sector,
+              city,
+              country: selectedCountries[0],
+              createdAt: new Date().toISOString(),
+              website: r.website || 'N/A',
+              phone: r.phone || 'N/A',
+              relevanceScore: 0,
+              scrapingStatus: 'idle'
+            } as Lead);
+          }
 
           aggregatedLeads = [...aggregatedLeads, ...formattedResults];
+          if (aggregatedLeads.length >= targetLeadCount) break;
         }
+        if (aggregatedLeads.length >= targetLeadCount) break;
       }
 
-      const uniqueLeads = Array.from(new Map(aggregatedLeads.map(item => [item.placeId, item])).values());
+      setExcludedInCurrentSearch(totalSkippedExported);
+
+      const uniqueLeads = Array.from(new Map(aggregatedLeads.map(item => [item.placeId, item])).values()).slice(0, targetLeadCount);
       setResults(uniqueLeads);
 
       toast({
         title: "Intelligence Harvested",
-        description: `Successfully cataloged ${uniqueLeads.length} unique businesses. Initiating extraction engine...`
+        description: totalSkippedExported > 0
+          ? `${uniqueLeads.length} nouveaux leads récoltés (${totalSkippedExported} déjà exportés exclus automatiquement).`
+          : `Successfully cataloged ${uniqueLeads.length} unique businesses. Initiating extraction engine...`
       });
 
       enrichLeads(uniqueLeads);
@@ -374,32 +414,56 @@ function DashboardContent() {
       try {
         const enrichment = await scrapeWebsite({ url: lead.website });
         
-        let finalScore = 0;
-        if (enrichment.success && enrichment.websiteContent) {
-           const analysis = await analyzeProspectRelevance({
-             websiteContent: enrichment.websiteContent,
-             searchQuery: `${lead.industry} in ${lead.city}`,
-             targetIndustry: lead.industry
-           });
-           finalScore = analysis.relevanceScore * 10;
+        let finalScore = 60; // Clean baseline relevance
+        if (enrichment.websiteContent) {
+           try {
+             const analysis = await analyzeProspectRelevance({
+               websiteContent: enrichment.websiteContent,
+               searchQuery: `${lead.industry} in ${lead.city}`,
+               targetIndustry: lead.industry
+             });
+             if (analysis && typeof analysis.relevanceScore === 'number') {
+               finalScore = analysis.relevanceScore * 10;
+             }
+           } catch (analysisErr) {
+             console.warn('Relevance analysis skipped, using fallback score:', analysisErr);
+           }
         }
+
+        const hasEmails = enrichment.emails && enrichment.emails.length > 0;
 
         setResults(prev => prev.map(l => l.id === lead.id ? { 
           ...l, 
           emails: enrichment.emails, 
           relevanceScore: finalScore,
-          scrapingStatus: enrichment.success ? 'success' : 'failed' 
+          scrapingStatus: (enrichment.success || hasEmails) ? 'success' : 'failed' 
         } : l));
       } catch (e) {
+        console.error('Failed to scrape lead:', lead.name, e);
         setResults(prev => prev.map(l => l.id === lead.id ? { ...l, scrapingStatus: 'failed' } : l));
       }
     }
   };
 
+  const filteredResults = useMemo(() => {
+    let list = results;
+    if (excludeExported) {
+      const exportedIds = getExportedPlaceIds();
+      list = list.filter(l => !exportedIds.has(l.placeId));
+    }
+    if (filterMode === 'email') {
+      return list.filter(l => l.emails && l.emails.length > 0);
+    }
+    if (filterMode === 'website') {
+      return list.filter(l => l.website && l.website !== 'N/A');
+    }
+    return list;
+  }, [results, filterMode, excludeExported]);
+
   const handleExport = async () => {
-    if (results.length === 0) return;
+    if (filteredResults.length === 0) return;
     const XLSX = await import('xlsx');
-    const dataToExport = selectedLeads.size > 0 ? results.filter(l => selectedLeads.has(l.id)) : results;
+    const dataToExport = selectedLeads.size > 0 ? results.filter(l => selectedLeads.has(l.id)) : filteredResults;
     const workbook = XLSX.utils.book_new();
 
     const mainData = dataToExport.map(l => ({
@@ -426,18 +490,23 @@ function DashboardContent() {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(emailData), "Email Database");
     XLSX.writeFile(workbook, `MapLead_Pro_Extraction_${new Date().toISOString().split('T')[0]}.xlsx`);
     
+    // Save to export history to prevent duplicates in future searches
+    recordExportedLeads(dataToExport);
+    const updatedCount = getExportedLeadsCount();
+    setExportedCount(updatedCount);
+
     toast({
-      title: "Export Complete",
-      description: `Exported ${dataToExport.length} leads to Excel file.`
+      title: "Export Terminé avec Succès",
+      description: `${dataToExport.length} leads exportés. Ils sont désormais mémorisés pour éviter tout doublon lors de vos prochaines recherches.`
     });
   };
 
   const paginatedResults = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return results.slice(start, start + ITEMS_PER_PAGE);
-  }, [results, currentPage]);
+    return filteredResults.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredResults, currentPage]);
 
-  const totalPages = Math.ceil(results.length / ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(filteredResults.length / ITEMS_PER_PAGE);
 
   const toggleSelection = (list: string[], setList: (v: string[]) => void, value: string) => {
     if (list.includes(value)) setList(list.filter(v => v !== value));
@@ -486,6 +555,24 @@ function DashboardContent() {
               />
             </div>
 
+            <div className="flex-1 px-3 py-2 flex flex-col justify-center gap-1 min-w-[140px]">
+              <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-1">
+                <Target className="w-3 h-3 text-primary" /> Target Companies
+              </label>
+              <Select value={String(targetLeadCount)} onValueChange={(v) => setTargetLeadCount(Number(v))}>
+                <SelectTrigger className="border-none shadow-none focus:ring-0 p-0 h-auto font-bold text-slate-900 text-xs">
+                  <SelectValue placeholder="Target Count" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="20">20 Companies (Fast)</SelectItem>
+                  <SelectItem value="50">50 Companies</SelectItem>
+                  <SelectItem value="100">100 Companies</SelectItem>
+                  <SelectItem value="200">200 Companies</SelectItem>
+                  <SelectItem value="500">500 Companies (Max)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="p-3 lg:p-4 bg-slate-50/50 rounded-r-2xl flex items-center shrink-0">
               <Button 
                 size="default"
@@ -501,6 +588,52 @@ function DashboardContent() {
               </Button>
             </div>
           </div>
+
+          {/* Deduplication & Export History Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 rounded-b-xl text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Checkbox 
+                id="exclude-exported"
+                checked={excludeExported}
+                onCheckedChange={(checked) => setExcludeExported(!!checked)}
+                className="rounded border-slate-300 data-[state=checked]:bg-primary"
+              />
+              <label htmlFor="exclude-exported" className="text-slate-700 font-bold cursor-pointer select-none flex items-center gap-1.5">
+                <FilterX className="w-3.5 h-3.5 text-primary" />
+                Anti-doublon : Exclure les leads déjà exportés lors de mes sessions précédentes
+              </label>
+              {exportedCount > 0 && (
+                <Badge variant="secondary" className="bg-slate-200/80 text-slate-700 text-[10px] font-black px-2 py-0.5 rounded-md">
+                  {exportedCount} exportés en mémoire
+                </Badge>
+              )}
+              {excludedInCurrentSearch > 0 && (
+                <Badge variant="outline" className="text-amber-700 bg-amber-50 border-amber-200 text-[10px] font-black px-2 py-0.5 rounded-md">
+                  {excludedInCurrentSearch} doublons exclus automatiquement
+                </Badge>
+              )}
+            </div>
+
+            {exportedCount > 0 && (
+              <button 
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Êtes-vous sûr de vouloir réinitialiser la mémoire des leads exportés ? Les leads déjà exportés pourront à nouveau apparaître.")) {
+                    clearExportedHistory();
+                    setExportedCount(0);
+                    setExcludedInCurrentSearch(0);
+                    toast({
+                      title: "Mémoire réinitialisée",
+                      description: "L'historique des exports a été effacé."
+                    });
+                  }
+                }}
+                className="text-[11px] font-semibold text-slate-400 hover:text-destructive flex items-center gap-1 transition-colors"
+              >
+                <Trash2 className="w-3 h-3" /> Réinitialiser l'historique ({exportedCount})
+              </button>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -511,25 +644,54 @@ function DashboardContent() {
               <CardTitle className="text-xl font-black text-slate-900 tracking-tight">Intelligence Hub</CardTitle>
               {results.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <Badge size="sm" className="bg-primary/10 text-primary text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
+                  <Badge className="bg-primary/10 text-primary text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
                     {results.length} Real Leads
                   </Badge>
                 </div>
               )}
             </div>
             <CardDescription className="text-slate-400 text-xs font-medium tracking-tight">
-              AI-powered website scraping and relevance analysis engine.
+              AI-powered website scraping and email extraction engine.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {results.length > 0 && (
-              <Button 
-                size="sm"
-                onClick={handleExport} 
-                className="h-10 px-6 rounded-xl bg-primary text-white font-black hover:scale-105 transition-transform gap-2 shadow-lg shadow-primary/30"
-              >
-                <Download className="w-4 h-4" /> Export Data Engine
-              </Button>
+              <>
+                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                  <Button 
+                    size="sm"
+                    variant={filterMode === 'all' ? 'default' : 'ghost'}
+                    onClick={() => setFilterMode('all')}
+                    className="h-8 text-xs font-black rounded-lg px-3"
+                  >
+                    All ({results.length})
+                  </Button>
+                  <Button 
+                    size="sm"
+                    variant={filterMode === 'website' ? 'default' : 'ghost'}
+                    onClick={() => setFilterMode('website')}
+                    className="h-8 text-xs font-black rounded-lg px-3"
+                  >
+                    <Globe className="w-3 h-3 mr-1" /> Web ({results.filter(r => r.website && r.website !== 'N/A').length})
+                  </Button>
+                  <Button 
+                    size="sm"
+                    variant={filterMode === 'email' ? 'default' : 'ghost'}
+                    onClick={() => setFilterMode('email')}
+                    className={`h-8 text-xs font-black rounded-lg px-3 ${filterMode === 'email' ? 'bg-green-600 hover:bg-green-700 text-white' : 'text-slate-700'}`}
+                  >
+                    <Mail className="w-3 h-3 mr-1" /> Emails ({results.filter(r => r.emails && r.emails.length > 0).length})
+                  </Button>
+                </div>
+
+                <Button 
+                  size="sm"
+                  onClick={handleExport} 
+                  className="h-10 px-6 rounded-xl bg-primary text-white font-black hover:scale-105 transition-transform gap-2 shadow-lg shadow-primary/30"
+                >
+                  <Download className="w-4 h-4" /> Export Data Engine ({filteredResults.length})
+                </Button>
+              </>
             )}
           </div>
         </CardHeader>
@@ -599,7 +761,14 @@ function DashboardContent() {
                               <Building2 className="w-5 h-5" />
                             </div>
                             <div>
-                              <p className="font-black text-slate-900 text-xs mb-0.5 truncate max-w-[150px]">{lead.name}</p>
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <p className="font-black text-slate-900 text-xs truncate max-w-[150px]">{lead.name}</p>
+                                {isLeadExported(lead.placeId) && (
+                                  <Badge variant="outline" className="text-[8px] font-black text-amber-600 bg-amber-50 border-amber-200 py-0 px-1 rounded">
+                                    Déjà exporté
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="flex items-center gap-1">
                                 <a href={lead.website !== 'N/A' ? lead.website : '#'} target="_blank" rel="noopener noreferrer" className="text-[9px] font-bold text-primary hover:underline flex items-center gap-1 uppercase">
                                   {lead.website !== 'N/A' ? 'Official Site' : 'No Site'} <ExternalLink className="w-2 h-2" />
@@ -617,7 +786,7 @@ function DashboardContent() {
                           </p>
                         </TableCell>
                         <TableCell>
-                          <Badge size="sm" className="bg-slate-100 text-slate-600 text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
+                          <Badge className="bg-slate-100 text-slate-600 text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
                             {lead.industry}
                           </Badge>
                         </TableCell>

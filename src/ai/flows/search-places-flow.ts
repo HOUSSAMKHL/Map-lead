@@ -41,9 +41,9 @@ const searchPlacesFlow = ai.defineFlow(
     outputSchema: SearchPlacesOutputSchema,
   },
   async (input) => {
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY;
     if (!apiKey) {
-      throw new Error('GOOGLE_MAPS_API_KEY is not configured.');
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured. Please add GOOGLE_MAPS_API_KEY to your .env.local file.');
     }
 
     const url = 'https://places.googleapis.com/v1/places:searchText';
@@ -51,10 +51,12 @@ const searchPlacesFlow = ai.defineFlow(
     let nextPageToken: string | null = null;
     let pagesFetched = 0;
 
+    const cleanCountry = input.country.replace(/\s*\(.*?\)\s*/g, '').trim() || input.country;
+
     // High-scale multi-page fetch loop
     do {
       const body: any = {
-        textQuery: `${input.keyword} in ${input.city}, ${input.country}`,
+        textQuery: `${input.keyword} in ${input.city}, ${cleanCountry}`,
         maxResultCount: 20, // Max results per page in V1 API
       };
       

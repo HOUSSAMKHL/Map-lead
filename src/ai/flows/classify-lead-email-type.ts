@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview This file implements a Genkit flow to classify lead email types.
+ * @fileOverview This file implements a Genkit flow to classify lead email types with resilient fallback.
  *
  * - classifyLeadEmailType - A function that handles the email classification process.
  * - ClassifyLeadEmailTypeInput - The input type for the classifyLeadEmailType function.
@@ -44,6 +44,8 @@ Email: {{{email}}}
 Provide the classification and a brief reasoning.`,
 });
 
+const HR_PATTERN = /(hr|rh|job|jobs|career|careers|recrut|recrutement|recruitment|talent|hiring|candidat|emploi)/i;
+
 const classifyLeadEmailTypeFlow = ai.defineFlow(
   {
     name: 'classifyLeadEmailTypeFlow',
@@ -51,7 +53,22 @@ const classifyLeadEmailTypeFlow = ai.defineFlow(
     outputSchema: ClassifyLeadEmailTypeOutputSchema,
   },
   async (input) => {
-    const { output } = await classifyLeadEmailTypePrompt(input);
-    return output!;
+    try {
+      const { output } = await classifyLeadEmailTypePrompt(input);
+      if (output) return output;
+    } catch {
+      // Fallback
+    }
+
+    const isHr = HR_PATTERN.test(input.email) || 
+                 (input.surroundingText && HR_PATTERN.test(input.surroundingText)) ||
+                 (input.pageTitle && HR_PATTERN.test(input.pageTitle));
+
+    const emailType: 'recruiter/HR' | 'general/contact' = isHr ? 'recruiter/HR' : 'general/contact';
+
+    return {
+      emailType,
+      reasoning: isHr ? 'Matched HR / career keyword pattern.' : 'Standard general contact email.'
+    };
   }
 );
